@@ -4,13 +4,33 @@ Thumbs.db
 desktop.ini
 *.log
 
+# Local IDE & AI agent customizations (keep machine-local)
+.vscode/
+AGENTS.md
+GEMINI.md
+.agents/
+.agent/
+
 # Python cache
 __pycache__/
 *.pyc
 
-# Keep personal house photos, large videos, and MP4 exports out of Git
+# Private folders (keep personal house photos, calibrations, scenes, and exports out of Git)
 exports/
 local-media/
+house-photos/
+calibrations/
+scenes/
+
+# Personal photos & large videos
+*.jpg
+*.jpeg
+*.png
+*.webp
+*.heic
+*.bmp
+*.tif
+*.tiff
 *.mp4
 *.mov
 *.webm
