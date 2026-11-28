@@ -13,5 +13,16 @@ Lightweight, zero-dependency browser-based architectural projection mapping stud
 - **Hosted Web App (Recommended):** Open your GitHub Pages / Cloudflare Pages URL in Chrome or Edge. Click the **Install** icon in the address bar to add LuminaMap as a standalone offline desktop app (works outdoors with no Wi-Fi!).
 - **Local Fallback:** Double-click `run.bat` (or run `python server.py`).
 
+## Adding or Fine-Tuning Animations (`js/animations/`)
+Each physics animation lives in its own standalone file under `js/animations/`:
+- `window-bounce.js`, `sill-waterfall.js`, `laser-ricochet.js`
+- `holiday-snowdrift.js`, `holiday-ornaments.js`, `holiday-fireworks.js`
+- `gingerbread-frosting.js`, `gingerbread-gumdrops.js`, `gingerbread-canes.js`
+
+To add a brand-new animation:
+1. Duplicate any file in `js/animations/` and customize `id`, `name`, `params`, `step()`, and `render()`.
+2. Import and add it to `PHYSICS_ANIMATIONS` in `js/animations/index.js` (and add its path to `APP_SHELL` in `sw.js`).
+3. Commit and push to GitHub—the live web app updates automatically!
+
 ## Privacy Note
 All house photos, videos, calibrations, and `.json` project saves stay **100% local in your browser** (`IndexedDB` & `localStorage`) and are never uploaded to any server.

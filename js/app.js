@@ -191,6 +191,9 @@ const els = {
 
   btnAddScene: $('btnAddScene'),
   btnUpdateScene: $('btnUpdateScene'),
+  btnSaveScene: $('btnSaveScene'),
+  btnLoadScene: $('btnLoadScene'),
+  loadSceneInput: $('loadSceneInput'),
   rngTransition: $('rngTransition'),
   valTransition: $('valTransition'),
   chkPlaylist: $('chkPlaylist'),
@@ -2199,10 +2202,63 @@ function toggleBlackout() {
   scheduleAutoSave();
 }
 
-function exportProjectJson() {
+async function optimizeDataUrlForProjectJson(dataUrl) {
+  if (!dataUrl || typeof dataUrl !== 'string') return null;
+  if (dataUrl.startsWith('data:image/svg+xml')) return dataUrl;
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const maxDim = 1920;
+      const scale = Math.min(1, maxDim / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+      const w = Math.max(1, Math.round((img.naturalWidth || 1920) * scale));
+      const h = Math.max(1, Math.round((img.naturalHeight || 1080) * scale));
+      const c = document.createElement('canvas');
+      c.width = w;
+      c.height = h;
+      c.getContext('2d').drawImage(img, 0, 0, w, h);
+      try {
+        resolve(c.toDataURL('image/jpeg', 0.84));
+      } catch {
+        resolve(dataUrl);
+      }
+    };
+    img.onerror = () => resolve(dataUrl);
+    img.src = dataUrl;
+  });
+}
+
+async function hydrateHousePhotoBlobFromDataUrl(dataUrl, name = 'house-photo.jpg') {
+  if (!dataUrl) return;
+  try {
+    const res = await fetch(dataUrl);
+    const blob = await res.blob();
+    const file = new File([blob], name, { type: blob.type || 'image/jpeg' });
+    await storeMediaBlob(HOUSE_PHOTO_MEDIA_ID, file);
+    renderer.invalidateMedia(HOUSE_PHOTO_MEDIA_ID);
+    renderer.ensureMediaLoaded(HOUSE_PHOTO_MEDIA_ID);
+    sync.send('MEDIA_ADDED', { id: HOUSE_PHOTO_MEDIA_ID, name: file.name, mimeType: file.type });
+  } catch (err) {
+    console.warn('Could not hydrate bundled house photo into IndexedDB:', err);
+  }
+}
+
+async function exportProjectJson() {
   const payload = buildOutputPayload(state);
   payload.projectName = state.projectName;
   payload.snap = state.snap;
+
+  // Bundle house photo (optimized JPEG) + Fit/Crop mode so 1 file restores the full house setup on any PC
+  if (state.referenceImage?.dataUrl) {
+    const optimized = await optimizeDataUrlForProjectJson(state.referenceImage.dataUrl);
+    payload.referenceImage = {
+      visible: Boolean(state.referenceImage.visible),
+      opacity: state.referenceImage.opacity ?? 0.45,
+      fitMode: state.referenceImage.fitMode || 'contain',
+      name: state.referenceImage.name || 'house-photo.jpg',
+      dataUrl: optimized,
+    };
+  }
+
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -2210,25 +2266,132 @@ function exportProjectJson() {
   a.download = `luminamap-project-${new Date().toISOString().slice(0, 10)}.json`;
   a.click();
   URL.revokeObjectURL(url);
-  showToast('Exported project JSON');
+  showToast(
+    payload.referenceImage?.dataUrl
+      ? 'Saved full project + house photo & calibration (.json)'
+      : 'Exported project JSON'
+  );
 }
 
 function importProjectJson(file) {
   const reader = new FileReader();
-  reader.onload = () => {
+  reader.onload = async () => {
     try {
       const parsed = JSON.parse(reader.result);
+      // If user accidentally picked a single-scene file in full Load, handle it gracefully!
+      if (parsed && parsed.type === 'luminamap_scene') {
+        applyImportedSceneObject(parsed, file.name);
+        return;
+      }
       pushUndoSnapshot();
-      const refImg = state.referenceImage;
-      state = normalizeProjectState({ ...parsed, referenceImage: refImg });
+      const prevRef = state.referenceImage;
+      const incomingRef = parsed.referenceImage?.dataUrl ? parsed.referenceImage : prevRef;
+      state = normalizeProjectState({ ...parsed, referenceImage: incomingRef });
+      if (parsed.referenceImage?.dataUrl) {
+        await hydrateHousePhotoBlobFromDataUrl(
+          parsed.referenceImage.dataUrl,
+          parsed.referenceImage.name || 'house-photo.jpg'
+        );
+      }
       selectedSurfaceId = state.surfaces.length ? state.surfaces[state.surfaces.length - 1].id : null;
       selectedVertexIdx = 0;
       syncAllUI();
       broadcastState();
       scheduleAutoSave();
-      showToast(`Loaded "${file.name}"`);
+      showToast(
+        parsed.referenceImage?.dataUrl
+          ? `Loaded "${file.name}" (with house photo & calibration)`
+          : `Loaded "${file.name}"`
+      );
     } catch (err) {
       showToast('Invalid JSON project file', 3000);
+    }
+  };
+  reader.readAsText(file);
+}
+
+function exportActiveSceneJson() {
+  const activeScene = state.scenes.find((s) => s.id === state.activeSceneId);
+  const sceneName = activeScene ? activeScene.name : 'Custom Scene';
+  const overridesById = {};
+  const overridesByName = {};
+  const orderedOverrides = [];
+
+  for (const s of state.surfaces) {
+    const app = structuredClone(s.appearance);
+    overridesById[s.id] = app;
+    overridesByName[s.name] = app;
+    orderedOverrides.push({ id: s.id, name: s.name, type: s.type, appearance: app });
+  }
+
+  const scenePayload = {
+    type: 'luminamap_scene',
+    version: 1,
+    name: sceneName,
+    exportedAt: new Date().toISOString(),
+    overridesById,
+    overridesByName,
+    orderedOverrides,
+  };
+
+  const slug = sceneName
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '') || 'scene';
+
+  const blob = new Blob([JSON.stringify(scenePayload, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `luminamap-scene-${slug}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast(`Saved scene "${sceneName}" (.json)`);
+}
+
+function applyImportedSceneObject(parsed, filename = 'scene.json') {
+  const overrides = {};
+  const byId = parsed.overridesById || parsed.overrides || {};
+  const byName = parsed.overridesByName || {};
+  const ordered = Array.isArray(parsed.orderedOverrides) ? parsed.orderedOverrides : [];
+
+  state.surfaces.forEach((surf, idx) => {
+    if (surf.isMask) return; // Never overwrite blackout masks with imported scene visuals
+    const matched =
+      byId[surf.id] ||
+      byName[surf.name] ||
+      (ordered[idx] && ordered[idx].appearance) ||
+      null;
+    if (matched) {
+      overrides[surf.id] = structuredClone(matched);
+    } else {
+      overrides[surf.id] = structuredClone(surf.appearance);
+    }
+  });
+
+  const newScene = {
+    id: generateId('scene'),
+    name: parsed.name || filename.replace(/\.json$/i, ''),
+    overrides,
+  };
+  state.scenes.push(newScene);
+  triggerScene(newScene.id);
+  showToast(`Loaded scene "${newScene.name}" (geometry & calibration preserved)`);
+}
+
+function importSceneJson(file) {
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const parsed = JSON.parse(reader.result);
+      if (!parsed || (parsed.type !== 'luminamap_scene' && !parsed.overrides && !parsed.overridesById)) {
+        showToast('Not a valid LuminaMap scene JSON file', 3000);
+        return;
+      }
+      pushUndoSnapshot();
+      applyImportedSceneObject(parsed, file.name);
+    } catch {
+      showToast('Invalid scene JSON file', 3000);
     }
   };
   reader.readAsText(file);
@@ -2712,6 +2875,13 @@ function wireEvents() {
   // Scene / Cue Deck Controls
   els.btnAddScene.addEventListener('click', captureNewScene);
   els.btnUpdateScene.addEventListener('click', updateActiveScene);
+  els.btnSaveScene.addEventListener('click', exportActiveSceneJson);
+  els.btnLoadScene.addEventListener('click', () => els.loadSceneInput.click());
+  els.loadSceneInput.addEventListener('change', (e) => {
+    const f = e.target.files?.[0];
+    if (f) importSceneJson(f);
+    e.target.value = '';
+  });
   els.rngTransition.addEventListener('input', () => {
     state.transitionDuration = parseFloat(els.rngTransition.value);
     els.valTransition.textContent = `${state.transitionDuration.toFixed(1)}s`;

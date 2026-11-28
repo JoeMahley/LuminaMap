@@ -46,7 +46,7 @@ html, body {
 
 .studio-shell {
   display: grid;
-  grid-template-rows: 46px 1fr 112px;
+  grid-template-rows: 46px 1fr 126px;
   width: 100vw;
   height: 100vh;
 }

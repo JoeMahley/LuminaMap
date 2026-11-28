@@ -433,6 +433,11 @@
             <button class="tb-btn sm" id="btnUpdateScene" title="Overwrite active Scene with current settings">Update</button>
           </div>
         </div>
+        <div class="row-gap" style="margin-bottom:4px">
+          <button class="tb-btn sm full" id="btnSaveScene" title="Export just the active Scene as a .json file (e.g. into Google Drive Animations folder)">Save Scene</button>
+          <button class="tb-btn sm full" id="btnLoadScene" title="Import a Scene .json file without changing your house outlines or calibration">Load Scene</button>
+          <input type="file" id="loadSceneInput" accept=".json,application/json" hidden />
+        </div>
         <div class="slider-row compact">
           <label>Fade</label>
           <input type="range" id="rngTransition" min="0" max="5" step="0.1" value="1.2" />

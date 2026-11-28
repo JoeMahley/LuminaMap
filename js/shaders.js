@@ -5,6 +5,8 @@
  * media sampling, edge feathering, blackout masks, test patterns, and FBO crossfade.
  */
 
+import { PHYSICS_ANIMATIONS } from './animations/index.js';
+
 export const SHADER_CATALOG = [
   {
     id: 'outline',
@@ -66,96 +68,13 @@ export const SHADER_CATALOG = [
       { key: 'param2', label: 'Mortar Glow', min: 0.1, max: 1.0, step: 0.01 },
     ],
   },
-  {
-    id: 'physics_bounce',
-    name: 'Physics: Window Bounce',
-    description: 'Glowing orbs bounce & spark off window frames, edges, and masks',
-    params: [
-      { key: 'speed', label: 'Sim Speed', min: 0.1, max: 2.5, step: 0.05 },
-      { key: 'param1', label: 'Orb Count', min: 0.05, max: 1.0, step: 0.01 },
-      { key: 'param2', label: 'Bounce & Trail', min: 0.05, max: 1.0, step: 0.01 },
-    ],
-  },
-  {
-    id: 'physics_cascade',
-    name: 'Physics: Sill Waterfall',
-    description: 'Luminous particles pour down the facade & splash off window sills',
-    params: [
-      { key: 'speed', label: 'Flow Speed', min: 0.1, max: 2.5, step: 0.05 },
-      { key: 'param1', label: 'Flow Density', min: 0.05, max: 1.0, step: 0.01 },
-      { key: 'param2', label: 'Splash Trail', min: 0.05, max: 1.0, step: 0.01 },
-    ],
-  },
-  {
-    id: 'physics_ricochet',
-    name: 'Physics: Laser Ricochet',
-    description: 'High-speed light beams ricochet off upper layers & edges',
-    params: [
-      { key: 'speed', label: 'Beam Speed', min: 0.1, max: 2.5, step: 0.05 },
-      { key: 'param1', label: 'Beam Count', min: 0.05, max: 1.0, step: 0.01 },
-      { key: 'param2', label: 'Trail Length', min: 0.05, max: 1.0, step: 0.01 },
-    ],
-  },
-  {
-    id: 'physics_holiday_snow',
-    name: 'Holiday: Snowdrift & Icicles',
-    description: 'Continuous snowfall piling into growing static snow mounds & icicles',
-    params: [
-      { key: 'speed', label: 'Fall Speed', min: 0.1, max: 2.5, step: 0.05 },
-      { key: 'param1', label: 'Snow Density', min: 0.05, max: 1.0, step: 0.01 },
-      { key: 'param2', label: 'Max Mound Ht', min: 0.05, max: 1.0, step: 0.01 },
-    ],
-  },
-  {
-    id: 'physics_holiday_ornaments',
-    name: 'Holiday: Bouncing Ornaments',
-    description: 'Glossy festive baubles tumble & spark off upper window frames',
-    params: [
-      { key: 'speed', label: 'Sim Speed', min: 0.1, max: 2.5, step: 0.05 },
-      { key: 'param1', label: 'Ornament Qty', min: 0.05, max: 1.0, step: 0.01 },
-      { key: 'param2', label: 'Bounce & Glint', min: 0.05, max: 1.0, step: 0.01 },
-    ],
-  },
-  {
-    id: 'physics_holiday_fireworks',
-    name: 'Holiday: Festive Fireworks',
-    description: 'Rockets burst into glowing embers that bounce off upper ledges',
-    params: [
-      { key: 'speed', label: 'Launch Speed', min: 0.1, max: 2.5, step: 0.05 },
-      { key: 'param1', label: 'Burst Density', min: 0.05, max: 1.0, step: 0.01 },
-      { key: 'param2', label: 'Ember Trail', min: 0.05, max: 1.0, step: 0.01 },
-    ],
-  },
-  {
-    id: 'physics_gingerbread_frosting',
-    name: 'Gingerbread: Piping Frosting',
-    description: 'Animated piping bag frosts edges & upper windows with dripping icing & bouncing sprinkles',
-    params: [
-      { key: 'speed', label: 'Piping Speed', min: 0.1, max: 2.5, step: 0.05 },
-      { key: 'param1', label: 'Sprinkle Qty', min: 0.05, max: 1.0, step: 0.01 },
-      { key: 'param2', label: 'Icing & Drips', min: 0.05, max: 1.0, step: 0.01 },
-    ],
-  },
-  {
-    id: 'physics_gingerbread_gumdrops',
-    name: 'Gingerbread: Gumdrops & Mints',
-    description: 'Squishy sugar-dusted gumdrops & spinning peppermints bounce off ledges',
-    params: [
-      { key: 'speed', label: 'Cascade Spd', min: 0.1, max: 2.5, step: 0.05 },
-      { key: 'param1', label: 'Candy Count', min: 0.05, max: 1.0, step: 0.01 },
-      { key: 'param2', label: 'Jelly Bounce', min: 0.05, max: 1.0, step: 0.01 },
-    ],
-  },
-  {
-    id: 'physics_gingerbread_crumbs',
-    name: 'Gingerbread: Canes & Cookies',
-    description: 'Bouncing candy canes & frosted star cookies under scalloped icing drips',
-    params: [
-      { key: 'speed', label: 'Sim Speed', min: 0.1, max: 2.5, step: 0.05 },
-      { key: 'param1', label: 'Treat Count', min: 0.05, max: 1.0, step: 0.01 },
-      { key: 'param2', label: 'Icing Swag', min: 0.05, max: 1.0, step: 0.01 },
-    ],
-  },
+  // All modular physics animations from js/animations/ are registered automatically
+  ...PHYSICS_ANIMATIONS.map(({ id, name, description, params }) => ({
+    id,
+    name,
+    description,
+    params,
+  })),
 ];
 
 export const SURFACE_VERTEX_SHADER = `#version 300 es

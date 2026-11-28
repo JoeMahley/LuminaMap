@@ -15,6 +15,7 @@ import {
   MASTER_WARP_FS,
 } from './shaders.js';
 import { ArchitecturalPhysicsManager } from './physics-tricks.js';
+import { PHYSICS_ANIMATION_MAP } from './animations/index.js';
 
 const SHADER_MODE_MAP = {
   outline: 10,
@@ -23,15 +24,6 @@ const SHADER_MODE_MAP = {
   weather: 13,
   starfield: 14,
   brick: 15,
-  physics_bounce: 20,
-  physics_cascade: 20,
-  physics_ricochet: 20,
-  physics_holiday_snow: 20,
-  physics_holiday_ornaments: 20,
-  physics_holiday_fireworks: 20,
-  physics_gingerbread_frosting: 20,
-  physics_gingerbread_gumdrops: 20,
-  physics_gingerbread_crumbs: 20,
 };
 
 const BLEND_MODE_MAP = {
@@ -518,7 +510,7 @@ export class ProjectionRenderer {
       } else if (app.sourceType === 'color') {
         mode = 1;
       } else {
-        mode = SHADER_MODE_MAP[app.shaderId] ?? 10;
+        mode = PHYSICS_ANIMATION_MAP.has(app.shaderId) ? 20 : SHADER_MODE_MAP[app.shaderId] ?? 10;
         if (mode === 20) {
           const simCanvas = this.physicsManager.stepAndRender(state, surface, app, nowMs);
           bindTex = this._getPhysicsTexture(`${surface.id}_${app.shaderId}`, simCanvas);
