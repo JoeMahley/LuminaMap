@@ -170,33 +170,37 @@ export function isPointInObstacle(x, y, world) {
 }
 
 export function emitSparks(sim, x, y, nx, ny, colorMix, count = 4, speedScale = 1.0, maxLife = 0.6, customColor = null) {
-  if (sim.sparks.length > 360) return;
-  for (let i = 0; i < count; i++) {
+  const sparkScale = sim.activeOpts?.sparkScale ?? 1.0;
+  if (sparkScale <= 0.02 || sim.sparks.length > 380) return;
+  const scaledCount = Math.max(1, Math.round(count * sparkScale));
+  const scaledLife = maxLife * (0.6 + 0.4 * sparkScale);
+  for (let i = 0; i < scaledCount; i++) {
     const spread = (sim.rand() - 0.5) * 2.1;
     const cs = Math.cos(spread);
     const sn = Math.sin(spread);
     const rx = nx * cs - ny * sn;
     const ry = nx * sn + ny * cs;
-    const spd = (70 + sim.rand() * 180) * speedScale;
+    const spd = (70 + sim.rand() * 180) * speedScale * (0.7 + 0.3 * sparkScale);
     sim.sparks.push({
       x, y, px: x, py: y,
       vx: rx * spd,
       vy: ry * spd,
-      life: maxLife * (0.55 + sim.rand() * 0.45),
-      maxLife,
+      life: scaledLife * (0.55 + sim.rand() * 0.45),
+      maxLife: scaledLife,
       hueMix: colorMix,
       customColor,
     });
   }
 }
 
-export function stepSparks(sim, world, dt) {
+export function stepSparks(sim, world, dt, opts = {}) {
   const segs = world.segments;
+  const gravScale = opts.gravityScale ?? 1.0;
   for (let i = sim.sparks.length - 1; i >= 0; i--) {
     const sp = sim.sparks[i];
     sp.px = sp.x;
     sp.py = sp.y;
-    sp.vy += (sp.isEmber ? 210 : 180) * dt;
+    sp.vy += (sp.isEmber ? 210 : 180) * gravScale * dt;
     sp.vx *= sp.isEmber ? 0.992 : 1.0;
     sp.x += sp.vx * dt;
     sp.y += sp.vy * dt;
@@ -222,7 +226,8 @@ export function stepSparks(sim, world, dt) {
   }
 }
 
-export function drawSparks(ctx, sim, color1, color2) {
+export function drawSparks(ctx, sim, color1, color2, opts = {}) {
+  const sz = opts.sizeScale ?? 1.0;
   ctx.globalCompositeOperation = 'lighter';
   for (let i = 0; i < sim.sparks.length; i++) {
     const sp = sim.sparks[i];
@@ -236,7 +241,7 @@ export function drawSparks(ctx, sim, color1, color2) {
     if (sp.isEmber) {
       ctx.strokeStyle = col;
       ctx.globalAlpha = alpha;
-      ctx.lineWidth = 2.0 + alpha * 2.2;
+      ctx.lineWidth = (2.0 + alpha * 2.2) * sz;
       ctx.beginPath();
       ctx.moveTo(sx0, sy0);
       ctx.lineTo(sx, sy);
@@ -246,19 +251,19 @@ export function drawSparks(ctx, sim, color1, color2) {
     ctx.fillStyle = col;
     ctx.globalAlpha = alpha;
     ctx.beginPath();
-    ctx.arc(sx, sy, (sp.isEmber ? 2.6 : 2.0) + alpha * 2.5, 0, Math.PI * 2);
+    ctx.arc(sx, sy, ((sp.isEmber ? 2.6 : 2.0) + alpha * 2.5) * sz, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
-    ctx.arc(sx, sy, 1.3 * alpha, 0, Math.PI * 2);
+    ctx.arc(sx, sy, 1.3 * alpha * sz, 0, Math.PI * 2);
     ctx.fill();
   }
   ctx.globalAlpha = 1.0;
   ctx.globalCompositeOperation = 'source-over';
 }
 
-export function drawStreakParticles(ctx, particles, color1, color2, lineScale = 0.72, orbScale = 1.05) {
+export function drawStreakParticles(ctx, particles, color1, color2, lineScale = 0.72, orbScale = 1.05, sizeScale = 1.0) {
   ctx.globalCompositeOperation = 'lighter';
   for (let i = 0; i < particles.length; i++) {
     const p = particles[i];
@@ -270,13 +275,13 @@ export function drawStreakParticles(ctx, particles, color1, color2, lineScale = 
 
     ctx.strokeStyle = col;
     ctx.lineCap = 'round';
-    ctx.lineWidth = p.r * lineScale;
+    ctx.lineWidth = p.r * lineScale * sizeScale;
     ctx.beginPath();
     ctx.moveTo(x0, y0);
     ctx.lineTo(x1, y1);
     ctx.stroke();
 
-    const rad = p.r * orbScale;
+    const rad = p.r * orbScale * sizeScale;
     const grad = ctx.createRadialGradient(x1, y1, 0, x1, y1, rad * 2.1);
     grad.addColorStop(0, '#ffffff');
     grad.addColorStop(0.32, col);

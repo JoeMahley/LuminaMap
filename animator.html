@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#121214" />
+  <title>LuminaMap — Animation Studio</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
+  <link rel="stylesheet" href="css/studio.css" />
+</head>
+<body>
+  <div class="animator-shell">
+    <!-- TOP TOOLBAR -->
+    <header class="topbar">
+      <div class="topbar-group brand-group">
+        <a href="index.html" class="tb-btn" title="Return to Projection Mapper">← Mapper</a>
+        <div class="brand-logo">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+            <polygon points="12 2 15 9 22 12 15 15 12 22 9 15 2 12 9 9" />
+          </svg>
+          <span>Animation Studio</span>
+        </div>
+      </div>
+
+      <div class="topbar-divider"></div>
+
+      <div class="topbar-group">
+        <label class="muted" for="selectPremadeScene">Premade Scene:</label>
+        <select id="selectPremadeScene" class="select-input" style="width:185px;height:28px">
+          <option value="classic_house">Classic House Facade</option>
+          <option value="multi_window">Multi-Window Row</option>
+          <option value="twin_peaks">Twin Peaks &amp; Curved Bay</option>
+          <option value="single_quad">Single Full Canvas</option>
+          <option value="masked_test">Masked Window Test</option>
+        </select>
+        <button class="tb-btn" id="btnLoadSceneFile" title="Load a saved House Project (.json) or Scene (.json) into the preview">Load Scene</button>
+        <input type="file" id="loadSceneFileInput" class="sr-file-input" accept=".json,application/json" />
+      </div>
+
+      <div class="topbar-divider"></div>
+
+      <div class="topbar-group">
+        <button class="tb-btn" id="btnAddQuad" title="Add Preview Quad">+ Quad</button>
+        <button class="tb-btn" id="btnAddPoly" title="Add Preview Triangle / Gable">+ Gable</button>
+        <button class="tb-btn" id="btnAddGrid" title="Add Curved 3x3 Grid">+ Grid</button>
+        <button class="tb-btn mask-btn" id="btnAddMask" title="Add Blackout Mask">+ Mask</button>
+      </div>
+
+      <div class="topbar-spacer"></div>
+
+      <div class="topbar-group">
+        <button class="tb-btn active" id="btnToggleGuides" title="Show/Hide Shape Wireframes & Handles">Guides</button>
+        <button class="tb-btn" id="btnResetSim" title="Reset Physics & Snow/Frosting Accumulation to Frame 0">Reset Sim</button>
+        <button class="tb-btn primary-btn" id="btnPlayPause" title="Pause or Resume Preview Animation">Pause</button>
+      </div>
+    </header>
+
+    <!-- 3-COLUMN ANIMATION WORKSPACE -->
+    <div class="workspace-body">
+      <!-- LEFT SIDEBAR: ANIMATION LIBRARY + PREVIEW LAYERS -->
+      <aside class="sidebar-left animator-left-split">
+        <div class="split-pane">
+          <div class="panel-header">
+            <span>ANIMATIONS</span>
+            <div class="row-gap">
+              <button class="tb-btn sm" id="btnImportAnimJson" title="Import Animation Preset (.json)">Import</button>
+              <input type="file" id="importAnimJsonInput" class="sr-file-input" accept=".json,application/json" />
+            </div>
+          </div>
+          <div id="animLibraryList" class="layer-list"></div>
+        </div>
+
+        <div class="split-pane layers-pane">
+          <div class="panel-header">
+            <span>PREVIEW SHAPES &amp; LAYERS</span>
+            <span class="badge" id="previewLayerCount">0</span>
+          </div>
+          <div id="previewLayerList" class="layer-list"></div>
+          <div class="sidebar-footer">
+            <div class="shortcut-hint">
+              <div><kbd>▲▼</kbd> Reorder layers (upper layers bounce physics)</div>
+              <div><kbd>Shift+Click</kbd> Add pt · <kbd>Alt+Click</kbd> Remove pt · <kbd>Drag</kbd> Pan</div>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- CENTER VIEWPORT: LIVE PREVIEW STAGE -->
+      <main class="viewport-area" id="viewportArea">
+        <div class="stage-transform-layer" id="stageTransform">
+          <div class="stage-frame" id="stageFrame">
+            <canvas id="previewCanvas" width="1920" height="1080"></canvas>
+          </div>
+        </div>
+        <canvas id="overlayCanvas" class="viewport-overlay-canvas"></canvas>
+
+        <div class="viewport-hud">
+          <span id="activeLayerTag" class="hud-coords" style="min-width:145px">Layer: —</span>
+          <div class="hud-sep"></div>
+          <button class="hud-btn" id="btnZoomOut">−</button>
+          <span id="zoomReadout" class="hud-zoom">100%</span>
+          <button class="hud-btn" id="btnZoomIn">+</button>
+          <button class="hud-btn" id="btnZoomFit">Fit</button>
+        </div>
+      </main>
+
+      <!-- RIGHT INSPECTOR: ALL SLIDERS, VARIABLES & SAVE/OVERWRITE -->
+      <aside class="sidebar-right">
+        <div class="panel-header">
+          <span>ANIMATION PARAMETERS</span>
+          <span class="badge accent" id="editingBadge">BUILT-IN</span>
+        </div>
+
+        <div id="animatorInspectorEmpty" class="inspector-empty" hidden>
+          Select a non-mask preview layer to edit its animation parameters.
+        </div>
+
+        <div id="animatorInspector" class="inspector-scroll">
+          <!-- Save / Overwrite Card -->
+          <section class="insp-section save-card-section">
+            <div class="section-title">SAVE ANIMATION PRESET</div>
+            <div class="row-gap mb6">
+              <input type="text" id="animNameInput" class="text-input" placeholder="Animation Name (e.g. Icy Frosting)" />
+            </div>
+            <div class="row-gap mb6">
+              <button class="tb-btn sm primary-btn full" id="btnSaveAsNew" title="Save current settings as a brand-new animation available in Mapper">Save as New</button>
+              <button class="tb-btn sm full" id="btnOverwriteAnim" title="Overwrite the currently selected animation preset or built-in defaults">Overwrite</button>
+            </div>
+            <div class="row-gap">
+              <button class="tb-btn sm full" id="btnExportAnimJson" title="Export this animation preset (.json) to share in Google Drive">Export .json</button>
+              <button class="tb-btn sm" id="btnResetAnimDefaults" title="Reset sliders to factory defaults">Reset</button>
+              <button class="tb-btn sm danger" id="btnDeleteCustomAnim" title="Delete custom animation" hidden>Del</button>
+            </div>
+          </section>
+
+          <!-- Base Engine & Colors -->
+          <section class="insp-section">
+            <div class="section-title">BASE ENGINE &amp; COLORS</div>
+            <div class="field-row">
+              <label class="field-lbl">Generator</label>
+              <select id="selectBaseShader" class="select-input"></select>
+            </div>
+            <div class="color-pair">
+              <label class="color-field">
+                <span>Primary</span>
+                <input type="color" id="animColor1" value="#00f0ff" />
+              </label>
+              <label class="color-field">
+                <span>Secondary</span>
+                <input type="color" id="animColor2" value="#ff2a85" />
+              </label>
+            </div>
+            <div class="slider-row">
+              <label>Opacity</label>
+              <input type="range" id="rngAnimOpacity" min="0" max="1" step="0.01" value="1" />
+              <span class="val" id="valAnimOpacity">100%</span>
+            </div>
+            <div class="field-row">
+              <label class="field-lbl">Blend Mode</label>
+              <select id="selectAnimBlend" class="select-input">
+                <option value="normal">Normal</option>
+                <option value="additive">Additive</option>
+                <option value="screen">Screen</option>
+                <option value="multiply">Multiply</option>
+              </select>
+            </div>
+          </section>
+
+          <!-- Core Generator Sliders -->
+          <section class="insp-section">
+            <div class="section-title">GENERATOR CONTROLS</div>
+            <div id="coreParamSliders"></div>
+          </section>
+
+          <!-- Extended Physics Variables -->
+          <section class="insp-section" id="physicsVarsSection">
+            <div class="section-title">
+              <span>PHYSICS &amp; MOTION VARIABLES</span>
+              <button class="link-btn" id="btnResetPhysicsVars">Reset</button>
+            </div>
+            <div class="slider-row">
+              <label>Gravity</label>
+              <input type="range" id="rngVarGravity" min="0" max="2.5" step="0.05" value="1" />
+              <span class="val" id="valVarGravity">1.00x</span>
+            </div>
+            <div class="slider-row">
+              <label>Bounciness</label>
+              <input type="range" id="rngVarBounce" min="0.2" max="1.6" step="0.05" value="1" />
+              <span class="val" id="valVarBounce">1.00x</span>
+            </div>
+            <div class="slider-row">
+              <label>Particle Size</label>
+              <input type="range" id="rngVarSize" min="0.4" max="2.2" step="0.05" value="1" />
+              <span class="val" id="valVarSize">1.00x</span>
+            </div>
+            <div class="slider-row">
+              <label>Trail Length</label>
+              <input type="range" id="rngVarTrail" min="0.2" max="2.0" step="0.05" value="1" />
+              <span class="val" id="valVarTrail">1.00x</span>
+            </div>
+            <div class="slider-row">
+              <label>Spark Burst</label>
+              <input type="range" id="rngVarSpark" min="0" max="2.5" step="0.05" value="1" />
+              <span class="val" id="valVarSpark">1.00x</span>
+            </div>
+            <div class="slider-row">
+              <label>Wind / Sway</label>
+              <input type="range" id="rngVarWind" min="0" max="2.5" step="0.05" value="1" />
+              <span class="val" id="valVarWind">1.00x</span>
+            </div>
+          </section>
+
+          <!-- UV Transform & Edge Feathering -->
+          <section class="insp-section">
+            <div class="section-title">
+              <span>UV &amp; EDGE FEATHERING</span>
+              <button class="link-btn" id="btnResetUvFeather">Reset</button>
+            </div>
+            <div class="slider-row">
+              <label>UV Scale</label>
+              <input type="range" id="rngUvScale" min="0.2" max="4" step="0.02" value="1" />
+              <span class="val" id="valUvScale">1.00</span>
+            </div>
+            <div class="slider-row">
+              <label>UV Rotation</label>
+              <input type="range" id="rngUvRot" min="-180" max="180" step="1" value="0" />
+              <span class="val" id="valUvRot">0°</span>
+            </div>
+            <div class="row-gap mb6">
+              <label class="chk-label"><input type="checkbox" id="chkFlipX" /> Flip H</label>
+              <label class="chk-label"><input type="checkbox" id="chkFlipY" /> Flip V</label>
+            </div>
+            <div class="slider-row">
+              <label>Feather Top</label>
+              <input type="range" id="rngFTop" min="0" max="0.5" step="0.005" value="0" />
+              <span class="val" id="valFTop">0%</span>
+            </div>
+            <div class="slider-row">
+              <label>Feather Bot</label>
+              <input type="range" id="rngFBot" min="0" max="0.5" step="0.005" value="0" />
+              <span class="val" id="valFBot">0%</span>
+            </div>
+            <div class="slider-row">
+              <label>Feather Left</label>
+              <input type="range" id="rngFLeft" min="0" max="0.5" step="0.005" value="0" />
+              <span class="val" id="valFLeft">0%</span>
+            </div>
+            <div class="slider-row">
+              <label>Feather Right</label>
+              <input type="range" id="rngFRight" min="0" max="0.5" step="0.005" value="0" />
+              <span class="val" id="valFRight">0%</span>
+            </div>
+          </section>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" hidden></div>
+  <script type="module" src="js/animator.js"></script>
+</body>
+</html>

@@ -76,11 +76,11 @@ export default {
     }
   },
 
-  render(sim, world, ctx, { color1, color2, param2 }) {
-    const trailFade = 0.05 + (1 - param2) * 0.22;
+  render(sim, world, ctx, { color1, color2, param2, sizeScale = 1, trailScale = 1 }) {
+    const trailFade = Math.max(0.015, Math.min(0.8, (0.05 + (1 - param2) * 0.22) / Math.max(0.25, trailScale)));
     ctx.globalCompositeOperation = 'source-over';
     ctx.fillStyle = `rgba(0, 0, 0, ${trailFade.toFixed(3)})`;
     ctx.fillRect(0, 0, SIM_W, SIM_H);
-    drawStreakParticles(ctx, sim.particles, color1, color2, 0.85, 0.9);
+    drawStreakParticles(ctx, sim.particles, color1, color2, 0.85, 0.9, sizeScale);
   },
 };

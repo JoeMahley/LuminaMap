@@ -106,7 +106,7 @@ export default {
     }
   },
 
-  step(sim, world, dt, { param1, param2, color1, color2 }) {
+  step(sim, world, dt, { param1, param2, color1, color2, gravityScale = 1, bounceScale = 1, sizeScale = 1 }) {
     const targetCount = Math.round(25 + param1 * 90);
     syncParticleCount(sim, world, targetCount, spawn);
 
@@ -118,7 +118,7 @@ export default {
     sim.pipeProgress += dt * pipeSpeed;
     const activeLoop = loops[sim.pipeLoopIdx % loopCount];
     const fCtx = sim.frostCtx;
-    const icingWidth = 7 + param2 * 8;
+    const icingWidth = (7 + param2 * 8) * sizeScale;
 
     for (let s = 1; s <= 6; s++) {
       const t = prevT + ((sim.pipeProgress - prevT) * s) / 6;
@@ -181,7 +181,7 @@ export default {
     const segs = world.segments;
     for (let i = sim.drips.length - 1; i >= 0; i--) {
       const d = sim.drips[i];
-      d.vy += 260 * dt;
+      d.vy += 260 * gravityScale * dt;
       d.x += d.vx * dt;
       d.y += d.vy * dt;
       d.life -= dt;
@@ -214,12 +214,12 @@ export default {
 
     // 3. Step tumbling rainbow sprinkles that bounce & stick to frosted ledges
     const b = world.ownerBounds;
-    const restitution = 0.45 + param2 * 0.3;
+    const restitution = Math.min(1.1, (0.45 + param2 * 0.3) * bounceScale);
     for (let i = 0; i < sim.particles.length; i++) {
       const p = sim.particles[i];
       p.px = p.x;
       p.py = p.y;
-      p.vy += 310 * dt;
+      p.vy += 310 * gravityScale * dt;
       p.spin += (p.vSpin || 1) * dt;
       p.x += p.vx * dt;
       p.y += p.vy * dt;

@@ -122,7 +122,7 @@ export default {
     }
   },
 
-  step(sim, world, dt, { param1, param2, color1, color2, nowMs }) {
+  step(sim, world, dt, { param1, param2, color1, color2, nowMs, gravityScale = 1, windScale = 1 }) {
     const targetCount = Math.round(65 + param1 * 185);
     syncParticleCount(sim, world, targetCount, spawn);
 
@@ -134,8 +134,8 @@ export default {
       const p = sim.particles[i];
       p.px = p.x;
       p.py = p.y;
-      p.vy += 75 * dt;
-      p.vx += Math.sin(nowMs * 0.0018 + i * 0.7) * 58 * dt;
+      p.vy += 75 * gravityScale * dt;
+      p.vx += Math.sin(nowMs * 0.0018 + i * 0.7) * 58 * windScale * dt;
       p.vx *= 0.985;
       p.vy = Math.min(p.vy, 115 + param1 * 60);
       p.spin += dt * 1.8;
@@ -193,22 +193,22 @@ export default {
     }
   },
 
-  render(sim, world, ctx, { color1, color2 }) {
+  render(sim, world, ctx, { color1, color2, sizeScale = 1 }) {
     ctx.globalCompositeOperation = 'source-over';
     ctx.fillStyle = '#040914';
     ctx.fillRect(0, 0, SIM_W, SIM_H);
 
     // Growing icicles under snow-covered upper ledges
     for (const ic of sim.icicles) {
-      const g = ctx.createLinearGradient(ic.x, ic.y, ic.x, ic.y + ic.len);
+      const g = ctx.createLinearGradient(ic.x, ic.y, ic.x, ic.y + ic.len * sizeScale);
       g.addColorStop(0, '#ffffff');
       g.addColorStop(0.5, color2 || '#7dd3fc');
       g.addColorStop(1, 'rgba(186, 230, 253, 0.1)');
       ctx.fillStyle = g;
       ctx.beginPath();
-      ctx.moveTo(ic.x - 2.6, ic.y);
-      ctx.lineTo(ic.x + 2.6, ic.y);
-      ctx.lineTo(ic.x, ic.y + ic.len);
+      ctx.moveTo(ic.x - 2.6 * sizeScale, ic.y);
+      ctx.lineTo(ic.x + 2.6 * sizeScale, ic.y);
+      ctx.lineTo(ic.x, ic.y + ic.len * sizeScale);
       ctx.closePath();
       ctx.fill();
     }
@@ -222,7 +222,7 @@ export default {
       const p = sim.particles[i];
       const x1 = p.x * SCALE_X;
       const y1 = p.y * SCALE_Y;
-      const rad = p.r * SCALE_X * 1.15;
+      const rad = p.r * SCALE_X * 1.15 * sizeScale;
       const col = p.hueMix > 0.72 ? color2 : color1;
 
       const grad = ctx.createRadialGradient(x1, y1, 0, x1, y1, rad * 2.1);

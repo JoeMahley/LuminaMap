@@ -56,7 +56,7 @@ export default {
     { key: 'param2', label: 'Ember Trail', min: 0.05, max: 1.0, step: 0.01 },
   ],
 
-  step(sim, world, dt, { param1 }) {
+  step(sim, world, dt, { param1, gravityScale = 1 }) {
     const targetCount = Math.round(3 + param1 * 11);
     syncParticleCount(sim, world, targetCount, spawn);
 
@@ -67,7 +67,7 @@ export default {
       const p = sim.particles[i];
       p.px = p.x;
       p.py = p.y;
-      p.vy += 230 * dt;
+      p.vy += 230 * gravityScale * dt;
 
       if (p.vy >= -25 || p.y <= p.burstY) {
         emitBurst(sim, p.x, p.y, p.hueMix, Math.round(14 + param1 * 22));
@@ -99,11 +99,11 @@ export default {
     }
   },
 
-  render(sim, world, ctx, { color1, color2, param2 }) {
-    const trailFade = 0.08 + (1 - param2) * 0.2;
+  render(sim, world, ctx, { color1, color2, param2, sizeScale = 1, trailScale = 1 }) {
+    const trailFade = Math.max(0.02, Math.min(0.8, (0.08 + (1 - param2) * 0.2) / Math.max(0.25, trailScale)));
     ctx.globalCompositeOperation = 'source-over';
     ctx.fillStyle = `rgba(0, 0, 0, ${trailFade.toFixed(3)})`;
     ctx.fillRect(0, 0, SIM_W, SIM_H);
-    drawStreakParticles(ctx, sim.particles, color1, color2, 0.72, 1.05);
+    drawStreakParticles(ctx, sim.particles, color1, color2, 0.72, 1.05, sizeScale);
   },
 };

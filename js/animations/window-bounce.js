@@ -37,12 +37,12 @@ export default {
     { key: 'param2', label: 'Bounce & Trail', min: 0.05, max: 1.0, step: 0.01 },
   ],
 
-  step(sim, world, dt, { param1, param2 }) {
+  step(sim, world, dt, { param1, param2, gravityScale = 1, bounceScale = 1, windScale = 1 }) {
     const targetCount = Math.round(20 + param1 * 100);
     syncParticleCount(sim, world, targetCount, spawn);
 
-    const gravity = 290;
-    const restitution = 0.68 + param2 * 0.28;
+    const gravity = 290 * gravityScale;
+    const restitution = Math.min(1.15, (0.68 + param2 * 0.28) * bounceScale);
     const b = world.ownerBounds;
     const segs = world.segments;
 
@@ -51,6 +51,7 @@ export default {
       p.px = p.x;
       p.py = p.y;
       p.vy += gravity * dt;
+      if (windScale !== 1) p.vx += (windScale - 1) * 90 * dt;
       p.x += p.vx * dt;
       p.y += p.vy * dt;
 
@@ -85,11 +86,11 @@ export default {
     }
   },
 
-  render(sim, world, ctx, { color1, color2, param2 }) {
-    const trailFade = 0.13 + (1 - param2) * 0.26;
+  render(sim, world, ctx, { color1, color2, param2, sizeScale = 1, trailScale = 1 }) {
+    const trailFade = Math.max(0.02, Math.min(0.85, (0.13 + (1 - param2) * 0.26) / Math.max(0.25, trailScale)));
     ctx.globalCompositeOperation = 'source-over';
     ctx.fillStyle = `rgba(0, 0, 0, ${trailFade.toFixed(3)})`;
     ctx.fillRect(0, 0, SIM_W, SIM_H);
-    drawStreakParticles(ctx, sim.particles, color1, color2, 0.72, 1.05);
+    drawStreakParticles(ctx, sim.particles, color1, color2, 0.72, 1.05, sizeScale);
   },
 };

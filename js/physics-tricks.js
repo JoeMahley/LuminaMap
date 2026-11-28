@@ -86,6 +86,7 @@ export class ArchitecturalPhysicsManager {
     sim.lastTimeMs = nowMs;
 
     const su = appearance.shaderUniforms || {};
+    const cv = su.customVars || {};
     const speedMult = Math.max(0.05, Math.abs(su.speed ?? 1.0));
     const dt = rawDt * speedMult;
     sim.elapsedSec += dt;
@@ -97,12 +98,19 @@ export class ArchitecturalPhysicsManager {
       param2: su.param2 ?? 0.6,
       color1: su.color1 || '#00f0ff',
       color2: su.color2 || '#ff2a85',
+      gravityScale: cv.gravityScale ?? 1.0,
+      bounceScale: cv.bounceScale ?? 1.0,
+      sizeScale: cv.sizeScale ?? 1.0,
+      trailScale: cv.trailScale ?? 1.0,
+      sparkScale: cv.sparkScale ?? 1.0,
+      windScale: cv.windScale ?? 1.0,
     };
 
+    sim.activeOpts = opts;
     anim.step(sim, world, dt, opts);
-    stepSparks(sim, world, dt);
+    stepSparks(sim, world, dt, opts);
     anim.render(sim, world, sim.ctx, opts);
-    drawSparks(sim.ctx, sim, opts.color1, opts.color2);
+    drawSparks(sim.ctx, sim, opts.color1, opts.color2, opts);
 
     return sim.canvas;
   }

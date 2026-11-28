@@ -61,6 +61,59 @@ html, body {
   height: 100vh;
 }
 
+.animator-shell {
+  display: grid;
+  grid-template-rows: 46px 1fr;
+  width: 100vw;
+  height: 100vh;
+}
+
+.animator-left-split {
+  display: grid;
+  grid-template-rows: 1.15fr 1fr;
+}
+
+.split-pane {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.split-pane.layers-pane {
+  border-top: 1px solid var(--border-bright);
+}
+
+.save-card-section {
+  background: rgba(0, 229, 255, 0.04);
+}
+
+a.tb-btn {
+  text-decoration: none;
+}
+
+.anim-lib-badge {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  color: var(--text-dim);
+  flex-shrink: 0;
+}
+
+.anim-lib-badge.custom {
+  color: #fbbf24;
+  border-color: rgba(245, 158, 11, 0.5);
+}
+
+.anim-lib-badge.modified {
+  color: var(--accent);
+  border-color: rgba(0, 229, 255, 0.45);
+}
+
 /* ============================================================================
  * TOP TOOLBAR
  * ============================================================================ */
@@ -145,7 +198,7 @@ html, body {
   justify-content: center;
   gap: 5px;
   height: 28px;
-  padding: 0 9px;
+  padding: 0 7.5px;
   border-radius: var(--radius);
   border: 1px solid var(--border-bright);
   background: var(--bg-elev);

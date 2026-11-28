@@ -99,12 +99,12 @@ export default {
     { key: 'param2', label: 'Jelly Bounce', min: 0.05, max: 1.0, step: 0.01 },
   ],
 
-  step(sim, world, dt, { param1, param2 }) {
+  step(sim, world, dt, { param1, param2, gravityScale = 1, bounceScale = 1 }) {
     const targetCount = Math.round(12 + param1 * 36);
     syncParticleCount(sim, world, targetCount, spawn);
 
-    const gravity = 440;
-    const restitution = 0.72 + param2 * 0.24;
+    const gravity = 440 * gravityScale;
+    const restitution = Math.min(1.15, (0.72 + param2 * 0.24) * bounceScale);
     const b = world.ownerBounds;
     const segs = world.segments;
 
@@ -149,15 +149,16 @@ export default {
     }
   },
 
-  render(sim, world, ctx, { color1 }) {
+  render(sim, world, ctx, { color1, sizeScale = 1, trailScale = 1 }) {
+    const fade = Math.max(0.06, Math.min(0.95, 0.42 / Math.max(0.25, trailScale)));
     ctx.globalCompositeOperation = 'source-over';
-    ctx.fillStyle = 'rgba(26, 12, 6, 0.42)';
+    ctx.fillStyle = `rgba(26, 12, 6, ${fade.toFixed(3)})`;
     ctx.fillRect(0, 0, SIM_W, SIM_H);
 
     for (const p of sim.particles) {
       const x1 = p.x * SCALE_X;
       const y1 = p.y * SCALE_Y;
-      const rad = p.r * SCALE_X;
+      const rad = p.r * SCALE_X * sizeScale;
       if (p.isPeppermint) {
         drawPeppermint(ctx, x1, y1, rad, p.spin, color1);
       } else {

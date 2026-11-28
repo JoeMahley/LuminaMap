@@ -33,6 +33,12 @@ import { SHADER_CATALOG } from './shaders.js';
 import { ProjectionRenderer } from './webgl-renderer.js';
 import { ProjectionSync } from './sync.js';
 import { exportProjectionToMp4 } from './mp4-exporter.js';
+import {
+  loadAnimationStore,
+  getCustomAnimationById,
+  getBuiltinOverride,
+  applyPresetToAppearance,
+} from './custom-animations.js';
 
 /* ============================================================================
  * DOM References
@@ -431,6 +437,18 @@ function updateSyncPill(online) {
 sync.on('OUTPUT_READY', () => {
   updateSyncPill(true);
   broadcastState('STATE_SYNC');
+});
+
+sync.on('CUSTOM_ANIMATIONS_UPDATED', () => {
+  populateShaderDropdown();
+  renderInspector();
+});
+
+window.addEventListener('storage', (e) => {
+  if (e.key === 'luminamap_custom_animations_v1') {
+    populateShaderDropdown();
+    renderInspector();
+  }
 });
 
 sync.startHeartbeat((alive) => {
@@ -1599,13 +1617,30 @@ function renderLayerList() {
  * Right Inspector Rendering & Bindings
  * ============================================================================ */
 function populateShaderDropdown() {
+  const store = loadAnimationStore();
   els.selectShader.innerHTML = '';
+
+  if (store.custom.length > 0) {
+    const customGroup = document.createElement('optgroup');
+    customGroup.label = '★ Custom Animations';
+    for (const c of store.custom) {
+      const opt = document.createElement('option');
+      opt.value = `custom:${c.id}`;
+      opt.textContent = `★ ${c.name}`;
+      customGroup.appendChild(opt);
+    }
+    els.selectShader.appendChild(customGroup);
+  }
+
+  const builtinGroup = document.createElement('optgroup');
+  builtinGroup.label = 'Built-In Shaders & Physics';
   for (const sh of SHADER_CATALOG) {
     const opt = document.createElement('option');
     opt.value = sh.id;
-    opt.textContent = sh.name;
-    els.selectShader.appendChild(opt);
+    opt.textContent = store.builtinOverrides[sh.id] ? `${sh.name} ✎` : sh.name;
+    builtinGroup.appendChild(opt);
   }
+  els.selectShader.appendChild(builtinGroup);
 }
 
 function renderShaderDynamicSliders(surf) {
@@ -1738,7 +1773,8 @@ function renderInspector() {
     els.mediaControls.hidden = src !== 'media';
     els.colorControls.hidden = src !== 'color';
 
-    els.selectShader.value = app.shaderId || 'outline';
+    const customMatch = app.customAnimId && getCustomAnimationById(app.customAnimId);
+    els.selectShader.value = customMatch ? `custom:${app.customAnimId}` : app.shaderId || 'outline';
     els.shaderColor1.value = app.shaderUniforms.color1 || '#00f0ff';
     els.shaderColor2.value = app.shaderUniforms.color2 || '#ff2a85';
     renderShaderDynamicSliders(surf);
@@ -2691,8 +2727,22 @@ function wireEvents() {
   els.selectShader.addEventListener('change', () => {
     const surf = getSelectedSurface();
     if (!surf) return;
-    surf.appearance.shaderId = els.selectShader.value;
-    renderShaderDynamicSliders(surf);
+    const val = els.selectShader.value;
+    if (val.startsWith('custom:')) {
+      const customId = val.slice(7);
+      const preset = getCustomAnimationById(customId);
+      if (preset) {
+        applyPresetToAppearance(surf.appearance, preset);
+      }
+    } else {
+      surf.appearance.shaderId = val;
+      surf.appearance.customAnimId = null;
+      const ov = getBuiltinOverride(val);
+      if (ov) {
+        applyPresetToAppearance(surf.appearance, ov);
+      }
+    }
+    renderInspector();
     broadcastState();
     scheduleAutoSave();
   });

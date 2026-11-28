@@ -91,12 +91,12 @@ export default {
     { key: 'param2', label: 'Icing Swag', min: 0.05, max: 1.0, step: 0.01 },
   ],
 
-  step(sim, world, dt, { param1, param2 }) {
+  step(sim, world, dt, { param1, param2, gravityScale = 1, bounceScale = 1 }) {
     const targetCount = Math.round(10 + param1 * 30);
     syncParticleCount(sim, world, targetCount, spawn);
 
-    const gravity = 360;
-    const restitution = 0.72 + param2 * 0.24;
+    const gravity = 360 * gravityScale;
+    const restitution = Math.min(1.15, (0.72 + param2 * 0.24) * bounceScale);
     const b = world.ownerBounds;
     const segs = world.segments;
 
@@ -139,9 +139,10 @@ export default {
     }
   },
 
-  render(sim, world, ctx, { color1, color2, param2 }) {
+  render(sim, world, ctx, { color1, color2, param2, sizeScale = 1, trailScale = 1 }) {
+    const fade = Math.max(0.06, Math.min(0.95, 0.34 / Math.max(0.25, trailScale)));
     ctx.globalCompositeOperation = 'source-over';
-    ctx.fillStyle = 'rgba(34, 15, 6, 0.34)';
+    ctx.fillStyle = `rgba(34, 15, 6, ${fade.toFixed(3)})`;
     ctx.fillRect(0, 0, SIM_W, SIM_H);
 
     // Animated scalloped royal icing swag along top edge
@@ -153,7 +154,7 @@ export default {
     ctx.beginPath();
     ctx.moveTo(minX, topY - 4);
     for (let x = minX; x <= maxX; x += 12) {
-      const drip = 8 + Math.sin(x * 0.08 + sim.elapsedSec * 1.4) * 5 + Math.cos(x * 0.19) * 4 * (0.4 + param2);
+      const drip = (8 + Math.sin(x * 0.08 + sim.elapsedSec * 1.4) * 5 + Math.cos(x * 0.19) * 4 * (0.4 + param2)) * sizeScale;
       ctx.lineTo(x, topY + drip);
     }
     ctx.lineTo(maxX, topY - 4);
@@ -161,7 +162,7 @@ export default {
     ctx.fill();
 
     for (const p of sim.particles) {
-      drawTreat(ctx, p, color1, color2);
+      drawTreat(ctx, { ...p, r: p.r * sizeScale }, color1, color2);
     }
   },
 };

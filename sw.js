@@ -5,17 +5,20 @@
  * - Offline (outdoors with no Wi-Fi): serves the complete app seamlessly from cache.
  */
 
-const CACHE_NAME = 'luminamap-app-v3';
+const CACHE_NAME = 'luminamap-app-v4';
 
 const APP_SHELL = [
   './',
   './index.html',
   './output.html',
+  './animator.html',
   './manifest.json',
   './icons/icon.svg',
   './css/studio.css',
   './js/app.js',
   './js/output.js',
+  './js/animator.js',
+  './js/custom-animations.js',
   './js/state.js',
   './js/sync.js',
   './js/warping.js',
