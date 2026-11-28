@@ -20,10 +20,14 @@ const SPRINKLE_COLORS = ['#ff3b6b', '#22c55e', '#facc15', '#38bdf8', '#ffffff', 
 
 function spawn(sim, world) {
   const { x, y } = findSafeSpawn(sim.rand, world, 'top');
+  const { gx, gy } = world.gravityDir;
+  const { sx, sy } = world.sideDir;
+  const downSpd = 75 + sim.rand() * 135;
+  const sideSpd = (sim.rand() - 0.5) * 85;
   return {
     x, y, px: x, py: y,
-    vx: (sim.rand() - 0.5) * 85,
-    vy: 75 + sim.rand() * 135,
+    vx: gx * downSpd + sx * sideSpd,
+    vy: gy * downSpd + sy * sideSpd,
     r: 4.0 + sim.rand() * 2.5,
     len: 8 + sim.rand() * 6,
     color: SPRINKLE_COLORS[Math.floor(sim.rand() * SPRINKLE_COLORS.length)],
@@ -153,14 +157,19 @@ export default {
       }
     }
 
+    const { gx, gy } = world.gravityDir;
+    const { sx, sy } = world.sideDir;
+
     sim.dripTimer += dt;
     if (sim.dripTimer > Math.max(0.08, 0.32 - param2 * 0.22) && sim.drips.length < 40) {
       sim.dripTimer = 0;
+      const dDown = 18 + sim.rand() * 35;
+      const dSide = (sim.rand() - 0.5) * 18;
       sim.drips.push({
-        x: sim.nozzlePos.x,
-        y: sim.nozzlePos.y + 4,
-        vx: (sim.rand() - 0.5) * 18,
-        vy: 18 + sim.rand() * 35,
+        x: sim.nozzlePos.x + gx * 4,
+        y: sim.nozzlePos.y + gy * 4,
+        vx: gx * dDown + sx * dSide,
+        vy: gy * dDown + sy * dSide,
         r: 4.5 + param2 * 4.5,
         life: 2.2 + sim.rand() * 1.4,
       });
@@ -177,11 +186,12 @@ export default {
       }
     }
 
-    // 2. Step oozing icing drips
+    // 2. Step oozing icing drips along active gravity vector
     const segs = world.segments;
     for (let i = sim.drips.length - 1; i >= 0; i--) {
       const d = sim.drips[i];
-      d.vy += 260 * gravityScale * dt;
+      d.vx += gx * 260 * gravityScale * dt;
+      d.vy += gy * 260 * gravityScale * dt;
       d.x += d.vx * dt;
       d.y += d.vy * dt;
       d.life -= dt;
@@ -207,7 +217,7 @@ export default {
         }
       }
 
-      if (d.life <= 0 || d.y > world.ownerBounds.maxY + 30) {
+      if (d.life <= 0 || d.x * gx + d.y * gy > world.gravMax + 30) {
         sim.drips.splice(i, 1);
       }
     }
@@ -219,7 +229,8 @@ export default {
       const p = sim.particles[i];
       p.px = p.x;
       p.py = p.y;
-      p.vy += 310 * gravityScale * dt;
+      p.vx += gx * 310 * gravityScale * dt;
+      p.vy += gy * 310 * gravityScale * dt;
       p.spin += (p.vSpin || 1) * dt;
       p.x += p.vx * dt;
       p.y += p.vy * dt;
@@ -232,11 +243,12 @@ export default {
         if (hit.dist < hitRadius) {
           const vn = p.vx * hit.nx + p.vy * hit.ny;
           if (vn < 0) {
+            const upDot = -(hit.nx * gx + hit.ny * gy);
             p.vx -= (1 + restitution) * vn * hit.nx;
             p.vy -= (1 + restitution) * vn * hit.ny;
             p.bounces = (p.bounces || 0) + 1;
             p.vSpin = (sim.rand() - 0.5) * 12;
-            if (p.bounces >= 2 || (seg.isObstacle && hit.ny < -0.4 && sim.rand() < 0.45)) {
+            if (p.bounces >= 2 || (seg.isObstacle && upDot > 0.4 && sim.rand() < 0.45)) {
               if (sim.stuckSprinkles.length < 220) {
                 sim.stuckSprinkles.push(1);
                 fCtx.save();
@@ -262,8 +274,9 @@ export default {
       }
       if (stuck) continue;
 
+      const proj = p.x * gx + p.y * gy;
       const out = p.x < b.minX - 45 || p.x > b.maxX + 45 || p.y < b.minY - 45 || p.y > b.maxY + 45;
-      if (out || p.y > b.maxY - 6) {
+      if (out || proj > world.gravMax - 6) {
         sim.particles[i] = spawn(sim, world);
       }
     }

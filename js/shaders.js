@@ -9,6 +9,12 @@ import { PHYSICS_ANIMATIONS } from './animations/index.js';
 
 export const SHADER_CATALOG = [
   {
+    id: 'solid',
+    name: 'Solid Color',
+    description: 'Clean architectural solid color fill',
+    params: [],
+  },
+  {
     id: 'outline',
     name: 'Neon / Laser Outline',
     description: 'Traces exact polygon perimeter with glowing animated beams',

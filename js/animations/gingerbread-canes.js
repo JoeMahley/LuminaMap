@@ -96,6 +96,8 @@ export default {
     syncParticleCount(sim, world, targetCount, spawn);
 
     const gravity = 360 * gravityScale;
+    const { gx, gy } = world.gravityDir;
+    const { sx, sy } = world.sideDir;
     const restitution = Math.min(1.15, (0.72 + param2 * 0.24) * bounceScale);
     const b = world.ownerBounds;
     const segs = world.segments;
@@ -104,7 +106,8 @@ export default {
       const p = sim.particles[i];
       p.px = p.x;
       p.py = p.y;
-      p.vy += gravity * dt;
+      p.vx += gx * gravity * dt;
+      p.vy += gy * gravity * dt;
       p.spin += (p.vSpin || 1) * dt;
       p.x += p.vx * dt;
       p.y += p.vy * dt;
@@ -119,10 +122,12 @@ export default {
           if (vn < 0) {
             p.vx -= (1 + restitution) * vn * hit.nx;
             p.vy -= (1 + restitution) * vn * hit.ny;
-            p.vSpin = p.vx * 0.025 + (sim.rand() - 0.5) * 3;
+            p.vSpin = (p.vx * sx + p.vy * sy) * 0.025 + (sim.rand() - 0.5) * 3;
             if (Math.hypot(p.vx, p.vy) < 165) {
-              p.vy -= 195 + sim.rand() * 135;
-              p.vx += (sim.rand() - 0.5) * 165;
+              const upKick = 195 + sim.rand() * 135;
+              const sideKick = (sim.rand() - 0.5) * 165;
+              p.vx += -gx * upKick + sx * sideKick;
+              p.vy += -gy * upKick + sy * sideKick;
             }
             emitSparks(sim, hit.cx, hit.cy, hit.nx, hit.ny, p.hueMix, seg.isObstacle ? 6 : 3, 0.85, 0.55, '#fef08a');
             p.x = hit.cx + hit.nx * (hitRadius + 0.5);
@@ -145,21 +150,24 @@ export default {
     ctx.fillStyle = `rgba(34, 15, 6, ${fade.toFixed(3)})`;
     ctx.fillRect(0, 0, SIM_W, SIM_H);
 
-    // Animated scalloped royal icing swag along top edge
-    const b = world.ownerBounds;
-    const topY = b.minY * SCALE_Y + 4;
-    const minX = b.minX * SCALE_X;
-    const maxX = b.maxX * SCALE_X;
+    // Animated scalloped royal icing swag hugging ALL true ceiling edges (works on sloped gables & perspective boxes!)
+    const { gx, gy } = world.gravityDir;
     ctx.fillStyle = '#fff8ef';
-    ctx.beginPath();
-    ctx.moveTo(minX, topY - 4);
-    for (let x = minX; x <= maxX; x += 12) {
-      const drip = (8 + Math.sin(x * 0.08 + sim.elapsedSec * 1.4) * 5 + Math.cos(x * 0.19) * 4 * (0.4 + param2)) * sizeScale;
-      ctx.lineTo(x, topY + drip);
+    for (const edge of world.ceilingEdges || []) {
+      const steps = Math.max(8, Math.round(edge.len / 24));
+      ctx.beginPath();
+      ctx.moveTo(edge.ax * SCALE_X, edge.ay * SCALE_Y);
+      for (let s = 0; s <= steps; s++) {
+        const t = s / steps;
+        const ex = (edge.ax + (edge.bx - edge.ax) * t) * SCALE_X;
+        const ey = (edge.ay + (edge.by - edge.ay) * t) * SCALE_Y;
+        const drip = (7 + Math.sin(t * 22 + sim.elapsedSec * 1.4) * 4.5 + Math.cos(t * 41) * 3.5 * (0.4 + param2)) * sizeScale;
+        ctx.lineTo(ex + gx * drip, ey + gy * drip);
+      }
+      ctx.lineTo(edge.bx * SCALE_X, edge.by * SCALE_Y);
+      ctx.closePath();
+      ctx.fill();
     }
-    ctx.lineTo(maxX, topY - 4);
-    ctx.closePath();
-    ctx.fill();
 
     for (const p of sim.particles) {
       drawTreat(ctx, { ...p, r: p.r * sizeScale }, color1, color2);

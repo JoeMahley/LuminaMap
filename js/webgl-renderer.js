@@ -18,6 +18,7 @@ import { ArchitecturalPhysicsManager } from './physics-tricks.js';
 import { PHYSICS_ANIMATION_MAP } from './animations/index.js';
 
 const SHADER_MODE_MAP = {
+  solid: 1,
   outline: 10,
   gradient: 11,
   plasma: 12,
@@ -523,7 +524,10 @@ export class ProjectionRenderer {
 
       const u = this.u;
       const su = app.shaderUniforms || {};
-      const c1 = mode === 1 ? hexToRgbNorm(app.color) : hexToRgbNorm(su.color1 || '#00f0ff');
+      const c1 =
+        app.sourceType === 'color'
+          ? hexToRgbNorm(app.color)
+          : hexToRgbNorm(su.color1 || app.color || '#00f0ff');
       const c2 = hexToRgbNorm(su.color2 || '#ff2a85');
       const uvT = app.uvTransform || {};
       const fth = app.feather || {};

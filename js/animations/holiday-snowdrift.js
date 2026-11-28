@@ -21,10 +21,14 @@ const SNOW_GH = Math.floor(SIM_H / SNOW_CELL);
 
 function spawn(sim, world) {
   const { x, y } = findSafeSpawn(sim.rand, world, 'top');
+  const { gx, gy } = world.gravityDir;
+  const { sx, sy } = world.sideDir;
+  const downSpd = 55 + sim.rand() * 95;
+  const sideSpd = (sim.rand() - 0.5) * 55;
   return {
     x, y, px: x, py: y,
-    vx: (sim.rand() - 0.5) * 55,
-    vy: 55 + sim.rand() * 95,
+    vx: gx * downSpd + sx * sideSpd,
+    vy: gy * downSpd + sy * sideSpd,
     r: 2.8 + sim.rand() * 4.4,
     hueMix: sim.rand(),
     spin: sim.rand() * Math.PI * 2,
@@ -32,49 +36,68 @@ function spawn(sim, world) {
 }
 
 function depositSnowFlake(sim, world, x, y, isObstacleLedge, color1, color2, maxDriftFrac) {
-  let gx = Math.floor((x * SCALE_X) / SNOW_CELL);
-  let gy = Math.floor((y * SCALE_Y) / SNOW_CELL);
-  if (gx < 1 || gx >= SNOW_GW - 1 || gy < 1 || gy >= SNOW_GH - 1) return;
+  const { gx, gy } = world.gravityDir;
+  const { sx, sy } = world.sideDir;
+
+  let gxCell = Math.floor((x * SCALE_X) / SNOW_CELL);
+  let gyCell = Math.floor((y * SCALE_Y) / SNOW_CELL);
+  if (gxCell < 1 || gxCell >= SNOW_GW - 1 || gyCell < 1 || gyCell >= SNOW_GH - 1) return;
 
   const grid = sim.snowGrid;
-  const b = world.ownerBounds;
-  const minAllowedY = Math.floor(
-    ((b.minY + b.h * (1.0 - Math.max(0.18, Math.min(0.62, maxDriftFrac)))) * SCALE_Y) / SNOW_CELL
-  );
-  if (!isObstacleLedge && gy < minAllowedY) return;
+  // Cap maximum snow height relative to gravity projection along the shape
+  const gravSpan = Math.max(40, world.gravMax - world.gravMin);
+  const proj = x * gx + y * gy;
+  const minAllowedProj = world.gravMax - gravSpan * Math.max(0.18, Math.min(0.62, maxDriftFrac));
+  if (!isObstacleLedge && proj < minAllowedProj) return;
 
-  // Angle-of-repose sandpile settling for natural curved snowdrifts
+  const stepDx = Math.round(gx);
+  const stepDy = Math.round(gy);
+  const sideDx = Math.round(sx);
+  const sideDy = Math.round(sy);
+
+  // Angle-of-repose sandpile settling along active gravity vector
   for (let step = 0; step < 3; step++) {
-    const below = (gy + 1) * SNOW_GW + gx;
-    if (gy + 1 < SNOW_GH - 1 && grid[below] === 0 && !isObstacleLedge) {
-      gy += 1;
+    const bx = gxCell + stepDx;
+    const by = gyCell + stepDy;
+    if (bx > 1 && bx < SNOW_GW - 2 && by > 1 && by < SNOW_GH - 2 && grid[by * SNOW_GW + bx] === 0 && !isObstacleLedge) {
+      gxCell = bx;
+      gyCell = by;
       continue;
     }
     const dir = sim.rand() < 0.5 ? -1 : 1;
-    const diag1 = (gy + 1) * SNOW_GW + (gx + dir);
-    const diag2 = (gy + 1) * SNOW_GW + (gx - dir);
-    if (gy + 1 < SNOW_GH - 1 && gx + dir > 1 && gx + dir < SNOW_GW - 2 && grid[diag1] === 0) {
-      gx += dir;
-      gy += 1;
-    } else if (gy + 1 < SNOW_GH - 1 && gx - dir > 1 && gx - dir < SNOW_GW - 2 && grid[diag2] === 0) {
-      gx -= dir;
-      gy += 1;
+    const d1x = bx + dir * sideDx;
+    const d1y = by + dir * sideDy;
+    const d2x = bx - dir * sideDx;
+    const d2y = by - dir * sideDy;
+    if (d1x > 1 && d1x < SNOW_GW - 2 && d1y > 1 && d1y < SNOW_GH - 2 && grid[d1y * SNOW_GW + d1x] === 0) {
+      gxCell = d1x;
+      gyCell = d1y;
+    } else if (d2x > 1 && d2x < SNOW_GW - 2 && d2y > 1 && d2y < SNOW_GH - 2 && grid[d2y * SNOW_GW + d2x] === 0) {
+      gxCell = d2x;
+      gyCell = d2y;
     } else {
       break;
     }
   }
 
-  const idx = gy * SNOW_GW + gx;
-  if (grid[idx] >= 3 && gy > 2) gy -= 1;
-  const finalIdx = gy * SNOW_GW + gx;
+  const idx = gyCell * SNOW_GW + gxCell;
+  if (grid[idx] >= 3) {
+    const ux = gxCell - stepDx;
+    const uy = gyCell - stepDy;
+    if (ux > 1 && ux < SNOW_GW - 2 && uy > 1 && uy < SNOW_GH - 2) {
+      gxCell = ux;
+      gyCell = uy;
+    }
+  }
+  const finalIdx = gyCell * SNOW_GW + gxCell;
   if (grid[finalIdx] < 4) grid[finalIdx] += 1;
 
-  const px = gx * SNOW_CELL + SNOW_CELL * 0.5;
-  const py = gy * SNOW_CELL + SNOW_CELL * 0.5;
+  const px = gxCell * SNOW_CELL + SNOW_CELL * 0.5;
+  const py = gyCell * SNOW_CELL + SNOW_CELL * 0.5;
   const puffR = SNOW_CELL * (1.15 + sim.rand() * 0.7);
   const sCtx = sim.snowCtx;
 
-  const grad = sCtx.createRadialGradient(px, py - puffR * 0.3, 0.5, px, py, puffR);
+  const grad = sCtx.createRadialGradient(px - gx * puffR * 0.3, py - gy * puffR * 0.3, 0.5, px, py, puffR);
   grad.addColorStop(0, '#ffffff');
   grad.addColorStop(0.55, color1 || '#eef9ff');
   grad.addColorStop(1, 'rgba(147, 197, 253, 0.0)');
@@ -83,13 +106,13 @@ function depositSnowFlake(sim, world, x, y, isObstacleLedge, color1, color2, max
   sCtx.arc(px, py, puffR, 0, Math.PI * 2);
   sCtx.fill();
 
-  // Grow sparkling icicles beneath snow-laden upper ledges
+  // Grow sparkling icicles hanging along active gravity direction beneath snow-laden ledges
   if (isObstacleLedge && sim.icicles.length < 48 && sim.rand() < 0.08) {
     const existing = sim.icicles.find((ic) => Math.abs(ic.x - px) < 9 && Math.abs(ic.y - py) < 10);
     if (existing) {
       existing.maxLen = Math.min(34, existing.maxLen + 3.5);
     } else {
-      sim.icicles.push({ x: px, y: py + 2, len: 3, maxLen: 12 + sim.rand() * 18 });
+      sim.icicles.push({ x: px + gx * 2, y: py + gy * 2, gx, gy, len: 3, maxLen: 12 + sim.rand() * 18 });
     }
   }
 }
@@ -128,25 +151,32 @@ export default {
 
     const b = world.ownerBounds;
     const segs = world.segments;
+    const { gx, gy } = world.gravityDir;
+    const { sx, sy } = world.sideDir;
     const maxDriftFrac = 0.2 + param2 * 0.35;
+    const maxTermSpd = 115 + param1 * 60;
 
     for (let i = 0; i < sim.particles.length; i++) {
       const p = sim.particles[i];
       p.px = p.x;
       p.py = p.y;
-      p.vy += 75 * gravityScale * dt;
-      p.vx += Math.sin(nowMs * 0.0018 + i * 0.7) * 58 * windScale * dt;
-      p.vx *= 0.985;
-      p.vy = Math.min(p.vy, 115 + param1 * 60);
+      const sway = Math.sin(nowMs * 0.0018 + i * 0.7) * 58 * windScale * dt;
+      p.vx += gx * 75 * gravityScale * dt + sx * sway;
+      p.vy += gy * 75 * gravityScale * dt + sy * sway;
+      // Dampen sideways velocity slightly & clamp terminal fall speed along gravityDir
+      const vDown = Math.min(maxTermSpd, p.vx * gx + p.vy * gy);
+      const vSide = (p.vx * sx + p.vy * sy) * 0.985;
+      p.vx = gx * vDown + sx * vSide;
+      p.vy = gy * vDown + sy * vSide;
       p.spin += dt * 1.8;
       p.x += p.vx * dt;
       p.y += p.vy * dt;
 
       // Check landing on already-growing static snow mound
-      if (p.vy > 0) {
-        const gx = Math.floor((p.x * SCALE_X) / SNOW_CELL);
-        const gy = Math.floor(((p.y + p.r) * SCALE_Y) / SNOW_CELL);
-        if (gx > 1 && gx < SNOW_GW - 1 && gy > 1 && gy < SNOW_GH - 1 && sim.snowGrid[gy * SNOW_GW + gx] > 0) {
+      if (vDown > 0) {
+        const gxc = Math.floor(((p.x + gx * p.r) * SCALE_X) / SNOW_CELL);
+        const gyc = Math.floor(((p.y + gy * p.r) * SCALE_Y) / SNOW_CELL);
+        if (gxc > 1 && gxc < SNOW_GW - 1 && gyc > 1 && gyc < SNOW_GH - 1 && sim.snowGrid[gyc * SNOW_GW + gxc] > 0) {
           depositSnowFlake(sim, world, p.x, p.y, false, color1, color2, maxDriftFrac);
           sim.particles[i] = spawn(sim, world);
           continue;
@@ -161,8 +191,9 @@ export default {
         if (hit.dist < hitRadius) {
           const vn = p.vx * hit.nx + p.vy * hit.ny;
           if (vn < 0) {
-            if (hit.ny < -0.3) {
-              depositSnowFlake(sim, world, hit.cx, hit.cy - 2, seg.isObstacle, color1, color2, maxDriftFrac);
+            const upDot = -(hit.nx * gx + hit.ny * gy);
+            if (upDot > 0.3) {
+              depositSnowFlake(sim, world, hit.cx - gx * 2, hit.cy - gy * 2, seg.isObstacle, color1, color2, maxDriftFrac);
               if (seg.isObstacle) {
                 emitSparks(sim, hit.cx, hit.cy, hit.nx, hit.ny, 0.1, 2, 0.4, 0.4, '#e0f2fe');
               }
@@ -179,10 +210,11 @@ export default {
       }
       if (deposited) continue;
 
+      const proj = p.x * gx + p.y * gy;
       const out = p.x < b.minX - 45 || p.x > b.maxX + 45 || p.y < b.minY - 45 || p.y > b.maxY + 45;
-      if (out || p.y > b.maxY - 6) {
+      if (out || proj > world.gravMax - 6) {
         if (!out) {
-          depositSnowFlake(sim, world, p.x, b.maxY - 6, false, color1, color2, maxDriftFrac);
+          depositSnowFlake(sim, world, p.x - gx * 4, p.y - gy * 4, false, color1, color2, maxDriftFrac);
         }
         sim.particles[i] = spawn(sim, world);
       }
@@ -198,17 +230,23 @@ export default {
     ctx.fillStyle = '#040914';
     ctx.fillRect(0, 0, SIM_W, SIM_H);
 
-    // Growing icicles under snow-covered upper ledges
+    // Growing icicles aligned to active gravity direction under snow-covered upper ledges
     for (const ic of sim.icicles) {
-      const g = ctx.createLinearGradient(ic.x, ic.y, ic.x, ic.y + ic.len * sizeScale);
+      const igx = ic.gx ?? 0;
+      const igy = ic.gy ?? 1;
+      const isx = -igy;
+      const isy = igx;
+      const tipX = ic.x + igx * ic.len * sizeScale;
+      const tipY = ic.y + igy * ic.len * sizeScale;
+      const g = ctx.createLinearGradient(ic.x, ic.y, tipX, tipY);
       g.addColorStop(0, '#ffffff');
       g.addColorStop(0.5, color2 || '#7dd3fc');
       g.addColorStop(1, 'rgba(186, 230, 253, 0.1)');
       ctx.fillStyle = g;
       ctx.beginPath();
-      ctx.moveTo(ic.x - 2.6 * sizeScale, ic.y);
-      ctx.lineTo(ic.x + 2.6 * sizeScale, ic.y);
-      ctx.lineTo(ic.x, ic.y + ic.len * sizeScale);
+      ctx.moveTo(ic.x - isx * 2.6 * sizeScale, ic.y - isy * 2.6 * sizeScale);
+      ctx.lineTo(ic.x + isx * 2.6 * sizeScale, ic.y + isy * 2.6 * sizeScale);
+      ctx.lineTo(tipX, tipY);
       ctx.closePath();
       ctx.fill();
     }

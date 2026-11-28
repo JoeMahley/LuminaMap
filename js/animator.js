@@ -21,7 +21,9 @@ import {
 } from './warping.js';
 import { SHADER_CATALOG } from './shaders.js';
 import { PHYSICS_ANIMATION_MAP } from './animations/index.js';
+import { buildCollisionWorld } from './animations/utils.js';
 import { ProjectionRenderer } from './webgl-renderer.js';
+import { attachProColorPicker } from './color-picker.js';
 import {
   createDefaultCustomVars,
   loadAnimationStore,
@@ -83,6 +85,7 @@ const els = {
   coreParamSliders: $('coreParamSliders'),
 
   physicsVarsSection: $('physicsVarsSection'),
+  animGravityModeBtns: $('animGravityModeBtns'),
   btnResetPhysicsVars: $('btnResetPhysicsVars'),
   rngVarGravity: $('rngVarGravity'),
   valVarGravity: $('valVarGravity'),
@@ -120,6 +123,52 @@ const els = {
  * Premade Preview Scenes for Testing Animations Across Different House Setups
  * ============================================================================ */
 function buildPremadeScene(presetKey) {
+  if (presetKey === 'perspective_boxes') {
+    const leftBox = createSurface('quad', {
+      id: 'pre_pbox_l',
+      name: 'Perspective Wall Left',
+      points: [
+        { x: 240, y: 270 },
+        { x: 910, y: 170 },
+        { x: 920, y: 860 },
+        { x: 310, y: 810 },
+      ],
+      appearance: createDefaultAppearance({
+        shaderId: 'physics_holiday_snow',
+        shaderUniforms: {
+          speed: 1.0,
+          color1: '#f0f9ff',
+          color2: '#38bdf8',
+          param1: 0.72,
+          param2: 0.75,
+          customVars: { ...createDefaultCustomVars(), gravityMode: 'top_edge' },
+        },
+      }),
+    });
+    const rightBox = createSurface('quad', {
+      id: 'pre_pbox_r',
+      name: 'Perspective Wall Right',
+      points: [
+        { x: 990, y: 170 },
+        { x: 1680, y: 310 },
+        { x: 1610, y: 830 },
+        { x: 980, y: 860 },
+      ],
+      appearance: createDefaultAppearance({
+        shaderId: 'physics_cascade',
+        shaderUniforms: {
+          speed: 1.1,
+          color1: '#00f5ff',
+          color2: '#ff9900',
+          param1: 0.72,
+          param2: 0.72,
+          customVars: { ...createDefaultCustomVars(), gravityMode: 'top_edge' },
+        },
+      }),
+    });
+    return { surfaces: [leftBox, rightBox], focusId: 'pre_pbox_l' };
+  }
+
   if (presetKey === 'multi_window') {
     const wall = createSurface('quad', {
       id: 'pre_wall',
@@ -428,6 +477,35 @@ function drawOverlay() {
     }
 
     if (isSel) {
+      // Draw perpendicular gravity indicator arrow when Top Border ⊥ mode is active
+      if (
+        !surf.isMask &&
+        PHYSICS_ANIMATION_MAP.has(surf.appearance.shaderId) &&
+        surf.appearance.shaderUniforms?.customVars?.gravityMode === 'top_edge'
+      ) {
+        const w = buildCollisionWorld(previewState, surf, 'top_edge');
+        if (w.topBorderEdge) {
+          const e = w.topBorderEdge;
+          const { gx, gy } = w.gravityDir;
+          const len = 46 * invZoom;
+          const x1 = e.mx;
+          const y1 = e.my;
+          const x2 = x1 + gx * len;
+          const y2 = y1 + gy * len;
+          ctx.strokeStyle = '#f59e0b';
+          ctx.lineWidth = 2.8 * invZoom;
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(x2, y2);
+          const head = 10 * invZoom;
+          ctx.moveTo(x2, y2);
+          ctx.lineTo(x2 - gx * head + gy * head * 0.6, y2 - gy * head - gx * head * 0.6);
+          ctx.moveTo(x2, y2);
+          ctx.lineTo(x2 - gx * head - gy * head * 0.6, y2 - gy * head + gx * head * 0.6);
+          ctx.stroke();
+        }
+      }
+
       const hr = 6.5 * invZoom;
       for (let i = 0; i < surf.points.length; i++) {
         const pt = surf.points[i];
@@ -701,6 +779,10 @@ function renderInspector() {
   const isPhysics = PHYSICS_ANIMATION_MAP.has(app.shaderId);
   els.physicsVarsSection.hidden = !isPhysics;
   if (isPhysics) {
+    const gMode = cv.gravityMode || 'screen';
+    for (const btn of els.animGravityModeBtns.querySelectorAll('button[data-grav]')) {
+      btn.classList.toggle('active', btn.dataset.grav === gMode);
+    }
     els.rngVarGravity.value = cv.gravityScale;
     els.valVarGravity.textContent = `${cv.gravityScale.toFixed(2)}x`;
     els.rngVarBounce.value = cv.bounceScale;
@@ -1133,6 +1215,18 @@ function wireEvents() {
   els.animColor2.addEventListener('input', () => {
     const layer = getSelectedLayer();
     if (layer) layer.appearance.shaderUniforms.color2 = els.animColor2.value;
+  });
+  attachProColorPicker(els.animColor1, 'Primary Color');
+  attachProColorPicker(els.animColor2, 'Secondary Color');
+
+  els.animGravityModeBtns.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-grav]');
+    const layer = getSelectedLayer();
+    if (!btn || !layer || layer.isMask) return;
+    const cv = ensureCustomVars(layer);
+    cv.gravityMode = btn.dataset.grav;
+    renderer.physicsManager.reset();
+    renderInspector();
   });
   els.rngAnimOpacity.addEventListener('input', () => {
     const layer = getSelectedLayer();

@@ -77,16 +77,18 @@ export class ArchitecturalPhysicsManager {
       return fallback;
     }
 
+    const su = appearance.shaderUniforms || {};
+    const cv = su.customVars || {};
+    const gravityMode = cv.gravityMode === 'top_edge' ? 'top_edge' : 'screen';
+
     const key = `${surface.id}_${mode}`;
-    const world = buildCollisionWorld(state, surface);
+    const world = buildCollisionWorld(state, surface, gravityMode);
     const sim = this._getOrCreateSim(key, anim, world);
 
     if (!sim.lastTimeMs) sim.lastTimeMs = nowMs;
     const rawDt = Math.min(0.05, Math.max(0.001, (nowMs - sim.lastTimeMs) * 0.001));
     sim.lastTimeMs = nowMs;
 
-    const su = appearance.shaderUniforms || {};
-    const cv = su.customVars || {};
     const speedMult = Math.max(0.05, Math.abs(su.speed ?? 1.0));
     const dt = rawDt * speedMult;
     sim.elapsedSec += dt;
@@ -98,6 +100,7 @@ export class ArchitecturalPhysicsManager {
       param2: su.param2 ?? 0.6,
       color1: su.color1 || '#00f0ff',
       color2: su.color2 || '#ff2a85',
+      gravityMode,
       gravityScale: cv.gravityScale ?? 1.0,
       bounceScale: cv.bounceScale ?? 1.0,
       sizeScale: cv.sizeScale ?? 1.0,

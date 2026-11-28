@@ -15,10 +15,14 @@ import {
 
 function spawn(sim, world) {
   const { x, y } = findSafeSpawn(sim.rand, world, 'top');
+  const { gx, gy } = world.gravityDir;
+  const { sx, sy } = world.sideDir;
+  const sideSpd = (sim.rand() - 0.5) * 90;
+  const downSpd = 60 + sim.rand() * 140;
   return {
     x, y, px: x, py: y,
-    vx: (sim.rand() - 0.5) * 90,
-    vy: 60 + sim.rand() * 140,
+    vx: gx * downSpd + sx * sideSpd,
+    vy: gy * downSpd + sy * sideSpd,
     r: 3.5 + sim.rand() * 4.0,
     hueMix: sim.rand(),
   };
@@ -39,6 +43,8 @@ export default {
     syncParticleCount(sim, world, targetCount, spawn);
 
     const gravity = 460 * gravityScale;
+    const { gx, gy } = world.gravityDir;
+    const { sx, sy } = world.sideDir;
     const restitution = Math.min(1.1, (0.35 + param2 * 0.4) * bounceScale);
     const b = world.ownerBounds;
     const segs = world.segments;
@@ -47,22 +53,32 @@ export default {
       const p = sim.particles[i];
       p.px = p.x;
       p.py = p.y;
-      p.vy += gravity * dt;
-      p.vx += Math.sin(nowMs * 0.002 + i) * 25 * windScale * dt;
+      const sway = Math.sin(nowMs * 0.002 + i) * 25 * windScale * dt;
+      p.vx += gx * gravity * dt + sx * sway;
+      p.vy += gy * gravity * dt + sy * sway;
       p.x += p.vx * dt;
       p.y += p.vy * dt;
 
       const hitRadius = p.r + 3.0;
+      let hitBottomFloor = false;
       for (let sIdx = 0; sIdx < segs.length; sIdx++) {
         const seg = segs[sIdx];
         const hit = closestPointOnSegment(p.x, p.y, seg.ax, seg.ay, seg.bx, seg.by);
         if (hit.dist < hitRadius) {
           const vn = p.vx * hit.nx + p.vy * hit.ny;
           if (vn < 0) {
+            const upDot = -(hit.nx * gx + hit.ny * gy);
+            if (!seg.isObstacle && upDot > 0.45) {
+              emitSparks(sim, hit.cx, hit.cy, hit.nx, hit.ny, p.hueMix, 2);
+              hitBottomFloor = true;
+              break;
+            }
             p.vx -= (1 + restitution) * vn * hit.nx;
             p.vy -= (1 + restitution) * vn * hit.ny;
-            if (Math.abs(hit.nx) < 0.25) {
-              p.vx += (sim.rand() - 0.5) * 140;
+            if (upDot > 0.4) {
+              const kick = (sim.rand() - 0.5) * 140;
+              p.vx += sx * kick;
+              p.vy += sy * kick;
             }
             p.x = hit.cx + hit.nx * (hitRadius + 0.5);
             p.y = hit.cy + hit.ny * (hitRadius + 0.5);
@@ -73,11 +89,9 @@ export default {
         }
       }
 
+      const proj = p.x * gx + p.y * gy;
       const out = p.x < b.minX - 45 || p.x > b.maxX + 45 || p.y < b.minY - 45 || p.y > b.maxY + 45;
-      if (out || p.y > b.maxY - 6) {
-        if (p.y > b.maxY - 6 && !out) {
-          emitSparks(sim, p.x, b.maxY - 4, 0, -1, p.hueMix, 2);
-        }
+      if (hitBottomFloor || out || proj > world.gravMax - 6) {
         sim.particles[i] = spawn(sim, world);
       }
     }

@@ -27,8 +27,9 @@
 
       <div class="topbar-group">
         <label class="muted" for="selectPremadeScene">Premade Scene:</label>
-        <select id="selectPremadeScene" class="select-input" style="width:185px;height:28px">
+        <select id="selectPremadeScene" class="select-input" style="width:190px;height:28px">
           <option value="classic_house">Classic House Facade</option>
+          <option value="perspective_boxes">Perspective Tilted Boxes</option>
           <option value="multi_window">Multi-Window Row</option>
           <option value="twin_peaks">Twin Peaks &amp; Curved Bay</option>
           <option value="single_quad">Single Full Canvas</option>
@@ -142,14 +143,14 @@
               <select id="selectBaseShader" class="select-input"></select>
             </div>
             <div class="color-pair">
-              <label class="color-field">
+              <div class="color-field">
                 <span>Primary</span>
                 <input type="color" id="animColor1" value="#00f0ff" />
-              </label>
-              <label class="color-field">
+              </div>
+              <div class="color-field">
                 <span>Secondary</span>
                 <input type="color" id="animColor2" value="#ff2a85" />
-              </label>
+              </div>
             </div>
             <div class="slider-row">
               <label>Opacity</label>
@@ -178,6 +179,13 @@
             <div class="section-title">
               <span>PHYSICS &amp; MOTION VARIABLES</span>
               <button class="link-btn" id="btnResetPhysicsVars">Reset</button>
+            </div>
+            <div class="field-row">
+              <label class="field-lbl">Gravity Dir</label>
+              <div class="segmented" id="animGravityModeBtns">
+                <button data-grav="screen" class="active" title="Straight down on screen">Screen</button>
+                <button data-grav="top_edge" title="Perpendicular to topmost border of shape">Top Border ⊥</button>
+              </div>
             </div>
             <div class="slider-row">
               <label>Gravity</label>

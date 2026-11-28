@@ -44,6 +44,8 @@ export default {
     syncParticleCount(sim, world, targetCount, spawn);
 
     const gravity = 440 * gravityScale;
+    const { gx, gy } = world.gravityDir;
+    const { sx, sy } = world.sideDir;
     const restitution = Math.min(1.12, (0.72 + param2 * 0.24) * bounceScale);
     const b = world.ownerBounds;
     const segs = world.segments;
@@ -52,7 +54,8 @@ export default {
       const p = sim.particles[i];
       p.px = p.x;
       p.py = p.y;
-      p.vy += gravity * dt;
+      p.vx += gx * gravity * dt;
+      p.vy += gy * gravity * dt;
       p.spin += (p.vSpin || 1) * dt;
       p.x += p.vx * dt;
       p.y += p.vy * dt;
@@ -67,10 +70,12 @@ export default {
           if (vn < 0) {
             p.vx -= (1 + restitution) * vn * hit.nx;
             p.vy -= (1 + restitution) * vn * hit.ny;
-            p.vSpin = p.vx * 0.025 + (sim.rand() - 0.5) * 3;
+            p.vSpin = (p.vx * sx + p.vy * sy) * 0.025 + (sim.rand() - 0.5) * 3;
             if (Math.hypot(p.vx, p.vy) < 165) {
-              p.vy -= 195 + sim.rand() * 135;
-              p.vx += (sim.rand() - 0.5) * 165;
+              const upKick = 195 + sim.rand() * 135;
+              const sideKick = (sim.rand() - 0.5) * 165;
+              p.vx += -gx * upKick + sx * sideKick;
+              p.vy += -gy * upKick + sy * sideKick;
             }
             emitSparks(sim, hit.cx, hit.cy, hit.nx, hit.ny, p.hueMix, seg.isObstacle ? 6 : 3, 0.85, 0.55);
             p.x = hit.cx + hit.nx * (hitRadius + 0.5);

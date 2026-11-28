@@ -19,11 +19,15 @@ const GUMDROP_COLORS = ['#ef4444', '#22c55e', '#f59e0b', '#ec4899', '#a855f7', '
 
 function spawn(sim, world) {
   const { x, y } = findSafeSpawn(sim.rand, world, 'top');
+  const { gx, gy } = world.gravityDir;
+  const { sx, sy } = world.sideDir;
   const isPeppermint = sim.rand() > 0.55;
+  const downSpd = 30 + sim.rand() * 90;
+  const sideSpd = (sim.rand() - 0.5) * 140;
   return {
     x, y, px: x, py: y,
-    vx: (sim.rand() - 0.5) * 140,
-    vy: 30 + sim.rand() * 90,
+    vx: gx * downSpd + sx * sideSpd,
+    vy: gy * downSpd + sy * sideSpd,
     r: isPeppermint ? 14 + sim.rand() * 8 : 11 + sim.rand() * 8,
     isPeppermint,
     color: GUMDROP_COLORS[Math.floor(sim.rand() * GUMDROP_COLORS.length)],
@@ -104,6 +108,8 @@ export default {
     syncParticleCount(sim, world, targetCount, spawn);
 
     const gravity = 440 * gravityScale;
+    const { gx, gy } = world.gravityDir;
+    const { sx, sy } = world.sideDir;
     const restitution = Math.min(1.15, (0.72 + param2 * 0.24) * bounceScale);
     const b = world.ownerBounds;
     const segs = world.segments;
@@ -112,7 +118,8 @@ export default {
       const p = sim.particles[i];
       p.px = p.x;
       p.py = p.y;
-      p.vy += gravity * dt;
+      p.vx += gx * gravity * dt;
+      p.vy += gy * gravity * dt;
       p.spin += (p.vSpin || 1) * dt;
       if (p.squash > 0) p.squash = Math.max(0, p.squash - dt * 4.5);
       p.x += p.vx * dt;
@@ -126,14 +133,17 @@ export default {
         if (hit.dist < hitRadius) {
           const vn = p.vx * hit.nx + p.vy * hit.ny;
           if (vn < 0) {
+            const upDot = -(hit.nx * gx + hit.ny * gy);
             p.vx -= (1 + restitution) * vn * hit.nx;
             p.vy -= (1 + restitution) * vn * hit.ny;
             p.squash = 1.0;
-            p.vSpin = p.vx * 0.03 + (sim.rand() - 0.5) * 4;
+            p.vSpin = (p.vx * sx + p.vy * sy) * 0.03 + (sim.rand() - 0.5) * 4;
             emitSparks(sim, hit.cx, hit.cy, hit.nx, hit.ny, 0.5, seg.isObstacle ? 6 : 3, 0.8, 0.5, '#ffffff');
-            if (hit.ny < -0.4 && Math.hypot(p.vx, p.vy) < 175) {
-              p.vy -= 210 + sim.rand() * 140;
-              p.vx += (sim.rand() - 0.5) * 170;
+            if (upDot > 0.4 && Math.hypot(p.vx, p.vy) < 175) {
+              const upKick = 210 + sim.rand() * 140;
+              const sideKick = (sim.rand() - 0.5) * 170;
+              p.vx += -gx * upKick + sx * sideKick;
+              p.vy += -gy * upKick + sy * sideKick;
             }
             p.x = hit.cx + hit.nx * (hitRadius + 0.5);
             p.y = hit.cy + hit.ny * (hitRadius + 0.5);

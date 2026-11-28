@@ -9,6 +9,7 @@ export const CUSTOM_ANIMS_STORAGE_KEY = 'luminamap_custom_animations_v1';
 
 export function createDefaultCustomVars() {
   return {
+    gravityMode: 'screen', // 'screen' (straight screen down) | 'top_edge' (perpendicular to shape's topmost border)
     gravityScale: 1.0, // 0.0 to 2.5
     bounceScale: 1.0,  // 0.2 to 1.6
     sizeScale: 1.0,    // 0.4 to 2.2

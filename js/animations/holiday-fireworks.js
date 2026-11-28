@@ -14,18 +14,19 @@ import {
 } from './utils.js';
 
 function spawn(sim, world) {
-  const b = world.ownerBounds;
   const { x, y } = findSafeSpawn(sim.rand, world, 'bottom');
+  const { gx, gy } = world.gravityDir;
+  const { sx, sy } = world.sideDir;
+  const launchSpd = 340 + sim.rand() * 260;
+  const sideSpd = (sim.rand() - 0.5) * 110;
+  const span = Math.max(60, world.gravMax - world.gravMin);
   return {
-    x,
-    y: Math.min(b.maxY - 12, y),
-    px: x,
-    py: Math.min(b.maxY - 12, y),
-    vx: (sim.rand() - 0.5) * 110,
-    vy: -(340 + sim.rand() * 260),
+    x, y, px: x, py: y,
+    vx: -gx * launchSpd + sx * sideSpd,
+    vy: -gy * launchSpd + sy * sideSpd,
     r: 4.5 + sim.rand() * 2.5,
     hueMix: sim.rand(),
-    burstY: b.minY + b.h * (0.15 + sim.rand() * 0.45),
+    burstProj: world.gravMin + span * (0.15 + sim.rand() * 0.45),
   };
 }
 
@@ -62,14 +63,18 @@ export default {
 
     const b = world.ownerBounds;
     const segs = world.segments;
+    const { gx, gy } = world.gravityDir;
 
     for (let i = 0; i < sim.particles.length; i++) {
       const p = sim.particles[i];
       p.px = p.x;
       p.py = p.y;
-      p.vy += 230 * gravityScale * dt;
+      p.vx += gx * 230 * gravityScale * dt;
+      p.vy += gy * 230 * gravityScale * dt;
 
-      if (p.vy >= -25 || p.y <= p.burstY) {
+      const vDown = p.vx * gx + p.vy * gy;
+      const proj = p.x * gx + p.y * gy;
+      if (vDown >= -25 || proj <= p.burstProj) {
         emitBurst(sim, p.x, p.y, p.hueMix, Math.round(14 + param1 * 22));
         sim.particles[i] = spawn(sim, world);
         continue;

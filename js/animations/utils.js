@@ -100,17 +100,92 @@ export function sampleLoopAt(poly, normT) {
   return { x: poly[0].x, y: poly[0].y, tx: 1, ty: 0 };
 }
 
-export function buildCollisionWorld(state, ownerSurface) {
+/**
+ * Compute inward unit normal for edge a->b of polygon poly.
+ * Verified via interior test so it works identically for CW and CCW polygons.
+ */
+function computeInwardNormal(a, b, poly) {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const len = Math.hypot(dx, dy) || 1;
+  let nx = -dy / len;
+  let ny = dx / len;
+  const mx = (a.x + b.x) * 0.5;
+  const my = (a.y + b.y) * 0.5;
+  if (!pointInPolygon(mx + nx * 3, my + ny * 3, poly)) {
+    nx = -nx;
+    ny = -ny;
+  }
+  return { nx, ny, len, mx, my };
+}
+
+export function buildCollisionWorld(state, ownerSurface, gravityMode = 'screen') {
   const ownerPoly = getSurfaceOutlinePolygon(ownerSurface);
   const ownerBounds = getPolygonBounds(ownerPoly);
   const segments = [];
   const obstaclePolys = [];
-  let sig = `O:${ownerPoly.map((p) => `${Math.round(p.x)},${Math.round(p.y)}`).join(';')}`;
+  const ownerEdges = [];
+  let sig = `G:${gravityMode}|O:${ownerPoly.map((p) => `${Math.round(p.x)},${Math.round(p.y)}`).join(';')}`;
 
   for (let i = 0; i < ownerPoly.length; i++) {
     const a = ownerPoly[i];
     const b = ownerPoly[(i + 1) % ownerPoly.length];
-    segments.push({ ax: a.x, ay: a.y, bx: b.x, by: b.y, isObstacle: false });
+    const info = computeInwardNormal(a, b, ownerPoly);
+    const edgeObj = {
+      ax: a.x,
+      ay: a.y,
+      bx: b.x,
+      by: b.y,
+      nx: info.nx,
+      ny: info.ny,
+      len: info.len,
+      mx: info.mx,
+      my: info.my,
+      isObstacle: false,
+    };
+    segments.push(edgeObj);
+    ownerEdges.push(edgeObj);
+  }
+
+  // Determine topmost border edge of the shape (for true-ceiling perspective gravity)
+  let topBorderEdge = ownerEdges[0] || null;
+  let bestTopScore = -Infinity;
+  for (const e of ownerEdges) {
+    // Prefer edges whose inward normal points downward (ny > 0.15) and sit near the top of the shape
+    if (e.ny <= 0.12) continue;
+    const heightNorm = (ownerBounds.maxY - e.my) / Math.max(10, ownerBounds.h);
+    const lenNorm = Math.min(1, e.len / Math.max(10, ownerBounds.w));
+    const score = heightNorm * 2.0 + e.ny * 1.2 + lenNorm * 0.4;
+    if (score > bestTopScore) {
+      bestTopScore = score;
+      topBorderEdge = e;
+    }
+  }
+
+  // Active gravity unit vector:
+  //  - 'screen': straight down on screen (0, 1)
+  //  - 'top_edge': perpendicular to the shape's topmost border, pointing into the shape!
+  let gx = 0;
+  let gy = 1;
+  if (gravityMode === 'top_edge' && topBorderEdge) {
+    gx = topBorderEdge.nx;
+    gy = topBorderEdge.ny;
+  }
+  const gravityDir = { gx, gy };
+  const sideDir = { sx: -gy, sy: gx };
+
+  // Classify true ceiling edges (every upper edge facing along gravityDir) & floor edges
+  const ceilingEdges = ownerEdges.filter((e) => e.nx * gx + e.ny * gy > 0.22);
+  const floorEdges = ownerEdges.filter((e) => -(e.nx * gx + e.ny * gy) > 0.22);
+  if (ceilingEdges.length === 0 && topBorderEdge) ceilingEdges.push(topBorderEdge);
+
+  // Min / max projection of ownerPoly along gravityDir (for true bottom detection at any angle)
+  let gravMin = Infinity;
+  let gravMax = -Infinity;
+  for (const p of ownerPoly) {
+    const proj = p.x * gx + p.y * gy;
+    if (proj < gravMin) gravMin = proj;
+    if (proj > gravMax) gravMax = proj;
   }
 
   const surfaces = state.surfaces || [];
@@ -133,36 +208,84 @@ export function buildCollisionWorld(state, ownerSurface) {
     }
   }
 
-  return { ownerPoly, ownerBounds, segments, obstaclePolys, sig };
+  return {
+    ownerPoly,
+    ownerBounds,
+    ownerEdges,
+    topBorderEdge,
+    ceilingEdges,
+    floorEdges,
+    gravityDir,
+    sideDir,
+    gravMin,
+    gravMax,
+    segments,
+    obstaclePolys,
+    sig,
+  };
+}
+
+function pickWeightedEdge(edges, rand) {
+  if (!edges || edges.length === 0) return null;
+  let total = 0;
+  for (const e of edges) total += e.len;
+  let pick = rand() * total;
+  for (const e of edges) {
+    if (pick <= e.len) return e;
+    pick -= e.len;
+  }
+  return edges[edges.length - 1];
 }
 
 export function findSafeSpawn(rand, world, mode = 'anywhere') {
   const b = world.ownerBounds;
-  let x = b.minX + rand() * b.w;
-  let y =
-    mode === 'top'
-      ? b.minY + 10 + rand() * 28
-      : mode === 'bottom'
-      ? b.maxY - 14 - rand() * Math.min(40, b.h * 0.14)
-      : b.minY + rand() * b.h;
+  const { gx, gy } = world.gravityDir || { gx: 0, gy: 1 };
 
-  for (let tries = 0; tries < 10; tries++) {
-    const cx = b.minX + 12 + rand() * Math.max(8, b.w - 24);
-    const cy =
-      mode === 'bottom'
-        ? b.maxY - 14 - rand() * Math.min(40, b.h * 0.14)
-        : mode === 'top'
-        ? b.minY + 8 + rand() * Math.min(42, b.h * 0.14)
-        : b.minY + 12 + rand() * Math.max(8, b.h - 24);
-    const insideOwner = pointInPolygon(cx, cy, world.ownerPoly);
-    const inObstacle = world.obstaclePolys.some((op) => pointInPolygon(cx, cy, op));
-    if (insideOwner && !inObstacle) {
+  // TRUE CEILING SPAWN: evenly distributed across ALL ceiling/top edges of the shape!
+  if (mode === 'top' && world.ceilingEdges && world.ceilingEdges.length > 0) {
+    for (let tries = 0; tries < 12; tries++) {
+      const edge = pickWeightedEdge(world.ceilingEdges, rand);
+      const t = 0.03 + rand() * 0.94;
+      const inset = 6 + rand() * 14;
+      const ex = edge.ax + (edge.bx - edge.ax) * t;
+      const ey = edge.ay + (edge.by - edge.ay) * t;
+      const cx = ex + edge.nx * inset;
+      const cy = ey + edge.ny * inset;
+      if (pointInPolygon(cx, cy, world.ownerPoly) && !world.obstaclePolys.some((op) => pointInPolygon(cx, cy, op))) {
+        return { x: cx, y: cy };
+      }
+    }
+  }
+
+  // TRUE FLOOR SPAWN (for fireworks): evenly distributed across ALL floor/bottom edges!
+  if (mode === 'bottom' && world.floorEdges && world.floorEdges.length > 0) {
+    for (let tries = 0; tries < 12; tries++) {
+      const edge = pickWeightedEdge(world.floorEdges, rand);
+      const t = 0.06 + rand() * 0.88;
+      const inset = 10 + rand() * 18;
+      const ex = edge.ax + (edge.bx - edge.ax) * t;
+      const ey = edge.ay + (edge.by - edge.ay) * t;
+      const cx = ex + edge.nx * inset;
+      const cy = ey + edge.ny * inset;
+      if (pointInPolygon(cx, cy, world.ownerPoly) && !world.obstaclePolys.some((op) => pointInPolygon(cx, cy, op))) {
+        return { x: cx, y: cy };
+      }
+    }
+  }
+
+  // Fallback / 'anywhere' interior spawn
+  let x = b.minX + rand() * b.w;
+  let y = b.minY + rand() * b.h;
+  for (let tries = 0; tries < 12; tries++) {
+    const cx = b.minX + 10 + rand() * Math.max(8, b.w - 20);
+    const cy = b.minY + 10 + rand() * Math.max(8, b.h - 20);
+    if (pointInPolygon(cx, cy, world.ownerPoly) && !world.obstaclePolys.some((op) => pointInPolygon(cx, cy, op))) {
       x = cx;
       y = cy;
       break;
     }
   }
-  return { x, y };
+  return { x, y, gx, gy };
 }
 
 export function isPointInObstacle(x, y, world) {
@@ -196,12 +319,16 @@ export function emitSparks(sim, x, y, nx, ny, colorMix, count = 4, speedScale = 
 export function stepSparks(sim, world, dt, opts = {}) {
   const segs = world.segments;
   const gravScale = opts.gravityScale ?? 1.0;
+  const { gx, gy } = world.gravityDir || { gx: 0, gy: 1 };
   for (let i = sim.sparks.length - 1; i >= 0; i--) {
     const sp = sim.sparks[i];
     sp.px = sp.x;
     sp.py = sp.y;
-    sp.vy += (sp.isEmber ? 210 : 180) * gravScale * dt;
+    const gAcc = (sp.isEmber ? 210 : 180) * gravScale * dt;
+    sp.vx += gx * gAcc;
+    sp.vy += gy * gAcc;
     sp.vx *= sp.isEmber ? 0.992 : 1.0;
+    sp.vy *= sp.isEmber ? 0.992 : 1.0;
     sp.x += sp.vx * dt;
     sp.y += sp.vy * dt;
     sp.life -= dt;

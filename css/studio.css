@@ -865,6 +865,11 @@ kbd {
   background: var(--bg-input);
   font-size: 11px;
   color: var(--text-dim);
+  cursor: pointer;
+}
+
+.color-field:hover {
+  border-color: var(--border-bright);
 }
 
 .color-field.full {
@@ -878,6 +883,21 @@ kbd {
   background: none;
   padding: 0;
   cursor: pointer;
+}
+
+.cp-swatch-btn {
+  width: 30px;
+  height: 20px;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  padding: 0;
+  cursor: pointer;
+  flex-shrink: 0;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.35);
+}
+
+.cp-swatch-btn:hover {
+  border-color: var(--accent);
 }
 
 .slider-row {
@@ -1185,6 +1205,227 @@ input[type="range"]::-webkit-slider-thumb {
   background: var(--accent);
   width: 0%;
   transition: width 0.05s linear;
+}
+
+/* ============================================================================
+ * PRO PAINTER RGB / HSV COLOR PICKER POPOVER
+ * ============================================================================ */
+.cp-popover {
+  position: fixed;
+  z-index: 300;
+  width: 352px;
+  padding: 11px;
+  border-radius: 10px;
+  background: #1b1d24;
+  border: 1px solid var(--border-bright);
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.85);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  user-select: none;
+}
+
+.cp-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cp-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: #fff;
+}
+
+.cp-header-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cp-compare {
+  display: flex;
+  width: 44px;
+  height: 18px;
+  border-radius: 4px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.cp-compare > div {
+  width: 50%;
+  height: 100%;
+}
+
+.cp-icon-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+  font-size: 13px;
+  padding: 2px 4px;
+}
+
+.cp-icon-btn:hover {
+  color: #fff;
+}
+
+.cp-top-row {
+  display: grid;
+  grid-template-columns: 154px 154px;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.cp-canvas-box {
+  position: relative;
+  width: 154px;
+  height: 154px;
+}
+
+.cp-wheel-wrap canvas {
+  display: block;
+  border-radius: 50%;
+  cursor: crosshair;
+}
+
+.cp-sv-wrap {
+  border-radius: 5px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.cp-sv-wrap canvas {
+  display: block;
+  cursor: crosshair;
+}
+
+.cp-cursor {
+  position: absolute;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  border: 2.5px solid #000000;
+  box-shadow: 0 0 0 1.2px rgba(255, 255, 255, 0.9);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.cp-bottom-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.cp-col {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cp-col-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text-dim);
+}
+
+.cp-slider-line {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.cp-lbl {
+  width: 11px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--text-dim);
+}
+
+.cp-grad-track {
+  position: relative;
+  flex: 1;
+  height: 16px;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  cursor: ew-resize;
+}
+
+.cp-grad-thumb {
+  position: absolute;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2.5px solid #000000;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.85), inset 0 0 0 1px rgba(255, 255, 255, 0.55);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.cp-num-input {
+  width: 44px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-bright);
+  border-radius: 4px;
+  padding: 1px 4px;
+  font-size: 10.5px;
+  font-family: var(--font-mono);
+  color: var(--text-main);
+  text-align: right;
+  outline: none;
+}
+
+.cp-num-input:focus {
+  border-color: var(--accent);
+}
+
+.cp-hex-input {
+  width: 100%;
+  padding: 4px 7px;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 700;
+  text-align: center;
+  outline: none;
+}
+
+.cp-tools-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 2px;
+}
+
+.cp-tools-left {
+  display: flex;
+  gap: 5px;
+}
+
+.cp-tool-btn {
+  width: 26px;
+  height: 24px;
+  border-radius: 4px;
+  border: 1px solid var(--border-bright);
+  background: var(--bg-input);
+  color: var(--text-main);
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.cp-tool-btn:hover {
+  background: var(--bg-elev);
+  border-color: var(--accent);
 }
 
 /* ============================================================================

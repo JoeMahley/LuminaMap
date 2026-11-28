@@ -35,10 +35,14 @@ import { ProjectionSync } from './sync.js';
 import { exportProjectionToMp4 } from './mp4-exporter.js';
 import {
   loadAnimationStore,
+  createDefaultCustomVars,
   getCustomAnimationById,
   getBuiltinOverride,
   applyPresetToAppearance,
 } from './custom-animations.js';
+import { PHYSICS_ANIMATION_MAP } from './animations/index.js';
+import { buildCollisionWorld } from './animations/utils.js';
+import { attachProColorPicker } from './color-picker.js';
 
 /* ============================================================================
  * DOM References
@@ -140,6 +144,8 @@ const els = {
   shaderColor1: $('shaderColor1'),
   shaderColor2: $('shaderColor2'),
   shaderDynamicSliders: $('shaderDynamicSliders'),
+  gravityModeRow: $('gravityModeRow'),
+  gravityModeBtns: $('gravityModeBtns'),
 
   mediaControls: $('mediaControls'),
   mediaDropzone: $('mediaDropzone'),
@@ -703,6 +709,38 @@ function drawControlOverlay() {
           if (s === 0) ctx.moveTo(p.x, p.y);
           else ctx.lineTo(p.x, p.y);
         }
+        ctx.stroke();
+      }
+    }
+
+    // Show subtle perpendicular gravity indicator arrow when Top Border ⊥ gravity mode is active
+    if (
+      isSel &&
+      !surface.isMask &&
+      surface.appearance.sourceType === 'shader' &&
+      PHYSICS_ANIMATION_MAP.has(surface.appearance.shaderId) &&
+      surface.appearance.shaderUniforms?.customVars?.gravityMode === 'top_edge'
+    ) {
+      const w = buildCollisionWorld(state, surface, 'top_edge');
+      if (w.topBorderEdge) {
+        const e = w.topBorderEdge;
+        const { gx, gy } = w.gravityDir;
+        const len = 42 * invZoom;
+        const x1 = e.mx;
+        const y1 = e.my;
+        const x2 = x1 + gx * len;
+        const y2 = y1 + gy * len;
+        ctx.strokeStyle = '#f59e0b';
+        ctx.lineWidth = 2.6 * invZoom;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        // Arrowhead
+        const head = 9 * invZoom;
+        ctx.moveTo(x2, y2);
+        ctx.lineTo(x2 - gx * head + gy * head * 0.6, y2 - gy * head - gx * head * 0.6);
+        ctx.moveTo(x2, y2);
+        ctx.lineTo(x2 - gx * head - gy * head * 0.6, y2 - gy * head + gx * head * 0.6);
         ctx.stroke();
       }
     }
@@ -1778,6 +1816,17 @@ function renderInspector() {
     els.shaderColor1.value = app.shaderUniforms.color1 || '#00f0ff';
     els.shaderColor2.value = app.shaderUniforms.color2 || '#ff2a85';
     renderShaderDynamicSliders(surf);
+
+    const isPhys = PHYSICS_ANIMATION_MAP.has(app.shaderId);
+    if (els.gravityModeRow) {
+      els.gravityModeRow.hidden = !isPhys;
+      if (isPhys) {
+        const gMode = app.shaderUniforms.customVars?.gravityMode || 'screen';
+        for (const btn of els.gravityModeBtns.querySelectorAll('button[data-grav]')) {
+          btn.classList.toggle('active', btn.dataset.grav === gMode);
+        }
+      }
+    }
     renderMediaLibraryList(surf);
     els.solidColorInput.value = app.color || '#00e5ff';
   }
@@ -2767,6 +2816,24 @@ function wireEvents() {
     const surf = getSelectedSurface();
     if (!surf) return;
     surf.appearance.color = els.solidColorInput.value;
+    broadcastState();
+    scheduleAutoSave();
+  });
+
+  // Upgrade all color inputs to Pro Painter RGB + HSV Color Picker Popover
+  attachProColorPicker(els.shaderColor1, 'Primary Color');
+  attachProColorPicker(els.shaderColor2, 'Secondary Color');
+  attachProColorPicker(els.solidColorInput, 'Solid Fill Color');
+
+  els.gravityModeBtns?.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-grav]');
+    const surf = getSelectedSurface();
+    if (!btn || !surf) return;
+    if (!surf.appearance.shaderUniforms.customVars) {
+      surf.appearance.shaderUniforms.customVars = createDefaultCustomVars();
+    }
+    surf.appearance.shaderUniforms.customVars.gravityMode = btn.dataset.grav;
+    renderInspector();
     broadcastState();
     scheduleAutoSave();
   });

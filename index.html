@@ -264,16 +264,23 @@
                 <select id="selectShader" class="select-input"></select>
               </div>
               <div class="color-pair">
-                <label class="color-field">
+                <div class="color-field">
                   <span>Primary</span>
                   <input type="color" id="shaderColor1" value="#00f0ff" />
-                </label>
-                <label class="color-field">
+                </div>
+                <div class="color-field">
                   <span>Secondary</span>
                   <input type="color" id="shaderColor2" value="#ff2a85" />
-                </label>
+                </div>
               </div>
               <div id="shaderDynamicSliders"></div>
+              <div class="field-row mt6" id="gravityModeRow" hidden>
+                <label class="field-lbl">Gravity Dir</label>
+                <div class="segmented" id="gravityModeBtns">
+                  <button data-grav="screen" class="active" title="Particles fall straight down on screen">Screen</button>
+                  <button data-grav="top_edge" title="Particles fall perpendicular to the shape's topmost border (for perspective walls/boxes)">Top Border ⊥</button>
+                </div>
+              </div>
             </div>
 
             <!-- MEDIA CONTROLS -->
@@ -312,10 +319,10 @@
 
             <!-- SOLID COLOR CONTROLS -->
             <div id="colorControls" hidden>
-              <label class="color-field full">
+              <div class="color-field full">
                 <span>Fill Color</span>
                 <input type="color" id="solidColorInput" value="#00e5ff" />
-              </label>
+              </div>
             </div>
           </section>
 

@@ -42,6 +42,8 @@ export default {
     syncParticleCount(sim, world, targetCount, spawn);
 
     const gravity = 290 * gravityScale;
+    const { gx, gy } = world.gravityDir;
+    const { sx, sy } = world.sideDir;
     const restitution = Math.min(1.15, (0.68 + param2 * 0.28) * bounceScale);
     const b = world.ownerBounds;
     const segs = world.segments;
@@ -50,8 +52,12 @@ export default {
       const p = sim.particles[i];
       p.px = p.x;
       p.py = p.y;
-      p.vy += gravity * dt;
-      if (windScale !== 1) p.vx += (windScale - 1) * 90 * dt;
+      p.vx += gx * gravity * dt;
+      p.vy += gy * gravity * dt;
+      if (windScale !== 1) {
+        p.vx += sx * (windScale - 1) * 90 * dt;
+        p.vy += sy * (windScale - 1) * 90 * dt;
+      }
       p.x += p.vx * dt;
       p.y += p.vy * dt;
 
@@ -66,8 +72,9 @@ export default {
             p.vx -= (1 + restitution) * vn * hit.nx;
             p.vy -= (1 + restitution) * vn * hit.ny;
             if (Math.hypot(p.vx, p.vy) < 150) {
-              p.vx += hit.nx * 140 + (sim.rand() - 0.5) * 90;
-              p.vy += hit.ny * 180 - 90;
+              const kickSide = (sim.rand() - 0.5) * 90;
+              p.vx += hit.nx * 160 - gx * 90 + sx * kickSide;
+              p.vy += hit.ny * 160 - gy * 90 + sy * kickSide;
             }
             p.x = hit.cx + hit.nx * (hitRadius + 0.5);
             p.y = hit.cy + hit.ny * (hitRadius + 0.5);
