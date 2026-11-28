@@ -2873,11 +2873,11 @@ function wireEvents() {
   els.inputVertexY.addEventListener('input', applyExactCoord);
 
   // Scene / Cue Deck Controls
-  els.btnAddScene.addEventListener('click', captureNewScene);
-  els.btnUpdateScene.addEventListener('click', updateActiveScene);
-  els.btnSaveScene.addEventListener('click', exportActiveSceneJson);
-  els.btnLoadScene.addEventListener('click', () => els.loadSceneInput.click());
-  els.loadSceneInput.addEventListener('change', (e) => {
+  els.btnAddScene?.addEventListener('click', captureNewScene);
+  els.btnUpdateScene?.addEventListener('click', updateActiveScene);
+  els.btnSaveScene?.addEventListener('click', exportActiveSceneJson);
+  els.btnLoadScene?.addEventListener('click', () => els.loadSceneInput?.click());
+  els.loadSceneInput?.addEventListener('change', (e) => {
     const f = e.target.files?.[0];
     if (f) importSceneJson(f);
     e.target.value = '';

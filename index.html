@@ -62,7 +62,7 @@
           <button class="icon-btn-sm" id="btnToggleRef" title="Toggle Reference Photo Visibility">👁</button>
           <button class="icon-btn-sm" id="btnClearRef" title="Remove Reference Photo">✕</button>
         </div>
-        <input type="file" id="refPhotoInput" accept="image/*" hidden />
+        <input type="file" id="refPhotoInput" class="sr-file-input" accept="image/*" />
       </div>
 
       <div class="topbar-spacer"></div>
@@ -91,7 +91,7 @@
         <button class="tb-btn" id="btnSaveJson" title="Export Project Setup (.json)">Save</button>
         <button class="tb-btn" id="btnLoadJson" title="Import Project Setup (.json)">Load</button>
         <button class="tb-btn subtle-btn" id="btnResetDemo" title="Reset to Starter House Demo">Demo</button>
-        <input type="file" id="loadJsonInput" accept=".json,application/json" hidden />
+        <input type="file" id="loadJsonInput" class="sr-file-input" accept=".json,application/json" />
       </div>
     </header>
 
@@ -277,7 +277,7 @@
               <div class="dropzone" id="mediaDropzone">
                 <div>Drop MP4 / WebM / PNG / JPG / SVG</div>
                 <button class="tb-btn sm mt6" id="btnBrowseMedia">Browse Local Media</button>
-                <input type="file" id="mediaFileInput" accept="video/mp4,video/webm,image/png,image/jpeg,image/svg+xml,image/webp" multiple hidden />
+                <input type="file" id="mediaFileInput" class="sr-file-input" accept="video/mp4,video/webm,image/png,image/jpeg,image/svg+xml,image/webp" multiple />
               </div>
 
               <div class="media-lib-list" id="mediaLibraryList"></div>
@@ -436,7 +436,7 @@
         <div class="row-gap" style="margin-bottom:4px">
           <button class="tb-btn sm full" id="btnSaveScene" title="Export just the active Scene as a .json file (e.g. into Google Drive Animations folder)">Save Scene</button>
           <button class="tb-btn sm full" id="btnLoadScene" title="Import a Scene .json file without changing your house outlines or calibration">Load Scene</button>
-          <input type="file" id="loadSceneInput" accept=".json,application/json" hidden />
+          <input type="file" id="loadSceneInput" class="sr-file-input" accept=".json,application/json" />
         </div>
         <div class="slider-row compact">
           <label>Fade</label>

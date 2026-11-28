@@ -30,6 +30,16 @@
   display: none !important;
 }
 
+.sr-file-input {
+  position: fixed;
+  top: -9999px;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
 html, body {
   margin: 0;
   padding: 0;

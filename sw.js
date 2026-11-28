@@ -5,7 +5,7 @@
  * - Offline (outdoors with no Wi-Fi): serves the complete app seamlessly from cache.
  */
 
-const CACHE_NAME = 'luminamap-app-v2';
+const CACHE_NAME = 'luminamap-app-v3';
 
 const APP_SHELL = [
   './',
@@ -38,7 +38,15 @@ const APP_SHELL = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL))
+    caches.open(CACHE_NAME).then((cache) =>
+      Promise.all(
+        APP_SHELL.map((url) =>
+          fetch(url, { cache: 'no-cache' })
+            .then((res) => (res.ok ? cache.put(url, res) : null))
+            .catch(() => null)
+        )
+      )
+    )
   );
   self.skipWaiting();
 });
@@ -56,7 +64,7 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
 
   event.respondWith(
-    fetch(event.request)
+    fetch(event.request, { cache: 'no-cache' })
       .then((networkRes) => {
         if (networkRes && networkRes.ok && networkRes.type === 'basic') {
           const copy = networkRes.clone();
