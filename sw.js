@@ -1,0 +1,66 @@
+/**
+ * LuminaMap — Offline Service Worker (PWA)
+ * Strategy: Network-First with Offline Cache Fallback.
+ * - Online: always pulls fresh updates pushed to GitHub and updates the local cache.
+ * - Offline (outdoors with no Wi-Fi): serves the complete app seamlessly from cache.
+ */
+
+const CACHE_NAME = 'luminamap-app-v1';
+
+const APP_SHELL = [
+  './',
+  './index.html',
+  './output.html',
+  './manifest.json',
+  './icons/icon.svg',
+  './css/studio.css',
+  './js/app.js',
+  './js/output.js',
+  './js/state.js',
+  './js/sync.js',
+  './js/warping.js',
+  './js/shaders.js',
+  './js/physics-tricks.js',
+  './js/webgl-renderer.js',
+  './js/mp4-exporter.js',
+];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL))
+  );
+  self.skipWaiting();
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys().then((keys) =>
+      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+    )
+  );
+  self.clients.claim();
+});
+
+self.addEventListener('fetch', (event) => {
+  if (event.request.method !== 'GET') return;
+
+  event.respondWith(
+    fetch(event.request)
+      .then((networkRes) => {
+        if (networkRes && networkRes.ok && networkRes.type === 'basic') {
+          const copy = networkRes.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+        }
+        return networkRes;
+      })
+      .catch(() =>
+        caches.match(event.request, { ignoreSearch: true }).then((cached) => {
+          if (cached) return cached;
+          if (event.request.mode === 'navigate') {
+            return caches.match('./index.html');
+          }
+          return new Response('Offline', { status: 503 });
+        })
+      )
+  );
+});

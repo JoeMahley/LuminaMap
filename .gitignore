@@ -1,0 +1,18 @@
+# OS & Editor junk
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Keep personal house photos, large videos, and MP4 exports out of Git
+exports/
+local-media/
+*.mp4
+*.mov
+*.webm
+*.avi
+*.mkv

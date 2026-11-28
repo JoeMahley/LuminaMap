@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LuminaMap — Projector Output</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: #000000;
+      user-select: none;
+    }
+    body.hide-cursor {
+      cursor: none;
+    }
+    #outputCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      display: block;
+      background: #000000;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="outputCanvas" width="1920" height="1080"></canvas>
+  <script type="module" src="js/output.js"></script>
+</body>
+</html>

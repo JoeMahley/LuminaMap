@@ -1,0 +1,19 @@
+{
+  "name": "LuminaMap — Architectural Projection Mapping Studio",
+  "short_name": "LuminaMap",
+  "description": "Offline-ready browser-based architectural projection mapping studio with dual-monitor sync, 4-corner calibration, physics shaders, and 1280x800 H.264 MP4 export.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#121214",
+  "theme_color": "#121214",
+  "icons": [
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

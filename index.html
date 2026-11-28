@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#121214" />
+  <title>LuminaMap — Architectural Projection Mapping Studio</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
+  <link rel="stylesheet" href="css/studio.css" />
+</head>
+<body>
+  <div class="studio-shell">
+    <!-- 1. TOP TOOLBAR -->
+    <header class="topbar">
+      <div class="topbar-group brand-group">
+        <div class="brand-logo" title="LuminaMap Studio">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+            <polygon points="12 3 21 9 19 20 5 20 3 9" />
+            <line x1="12" y1="3" x2="12" y2="20" />
+            <line x1="3" y1="9" x2="21" y2="9" />
+          </svg>
+          <span>LuminaMap</span>
+        </div>
+        <span id="syncStatusPill" class="status-pill offline" title="Projector Output Window Status">
+          <span class="dot"></span>
+          <span class="label">Output Offline</span>
+        </span>
+      </div>
+
+      <div class="topbar-divider"></div>
+
+      <div class="topbar-group">
+        <button class="tb-btn" id="btnAddQuad" title="Add 4-Point Perspective Quad">
+          <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="3,4 17,3 16,17 4,16"/></svg>
+          <span>+ Quad</span>
+        </button>
+        <button class="tb-btn" id="btnAddPoly" title="Add Triangle / Freeform Polygon (double-click edge to add vertices)">
+          <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="10,3 18,16 2,16"/></svg>
+          <span>+ Triangle/Poly</span>
+        </button>
+        <button class="tb-btn" id="btnAddGrid" title="Add 3x3 / 4x4 / 5x5 Curved Bezier Grid Mesh">
+          <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="14" height="14"/><line x1="7.7" y1="3" x2="7.7" y2="17"/><line x1="12.3" y1="3" x2="12.3" y2="17"/><line x1="3" y1="7.7" x2="17" y2="7.7"/><line x1="3" y1="12.3" x2="17" y2="12.3"/></svg>
+          <span>+ Grid</span>
+        </button>
+        <button class="tb-btn mask-btn" id="btnAddMask" title="Add Subtractive Blackout Mask">
+          <svg viewBox="0 0 20 20" width="14" height="14" fill="currentColor" stroke="currentColor" stroke-width="1.5"><polygon points="4,4 16,4 16,16 4,16" fill-opacity="0.35"/><line x1="4" y1="4" x2="16" y2="16"/></svg>
+          <span>+ Mask</span>
+        </button>
+      </div>
+
+      <div class="topbar-divider"></div>
+
+      <div class="topbar-group">
+        <button class="tb-btn" id="btnRefPhoto" title="Upload House Reference Photo (Control UI only, never sent to Projector)">
+          <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2.5" y="3.5" width="15" height="13" rx="1.5"/><circle cx="7" cy="8" r="1.4"/><path d="M3 15l4-4 3 3 2.5-2.5L17 15"/></svg>
+          <span>House Photo</span>
+        </button>
+        <div class="ref-inline-controls" id="refInlineControls" hidden>
+          <input type="range" id="refOpacitySlider" min="0" max="1" step="0.02" value="0.45" title="Reference Photo Opacity" />
+          <button class="tb-btn sm" id="btnToggleRefFit" title="Switch between Full Uncropped Photo (Fit) and Cropped Fill (Cover)">Fit</button>
+          <button class="icon-btn-sm" id="btnToggleRef" title="Toggle Reference Photo Visibility">👁</button>
+          <button class="icon-btn-sm" id="btnClearRef" title="Remove Reference Photo">✕</button>
+        </div>
+        <input type="file" id="refPhotoInput" accept="image/*" hidden />
+      </div>
+
+      <div class="topbar-spacer"></div>
+
+      <div class="topbar-group">
+        <button class="tb-btn" id="btnTestPattern" title="Toggle Calibration Grid & Labels on Projector Output (T)">
+          <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="10" cy="10" r="6"/><line x1="10" y1="1.5" x2="10" y2="18.5"/><line x1="1.5" y1="10" x2="18.5" y2="10"/></svg>
+          <span>Calibrate</span>
+        </button>
+        <button class="tb-btn blackout-btn" id="btnBlackout" title="Master Projector Blackout (Shortcut: B)">
+          <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="6.5"/><line x1="5.5" y1="5.5" x2="14.5" y2="14.5"/></svg>
+          <span>Blackout (B)</span>
+        </button>
+        <button class="tb-btn primary-btn" id="btnLaunchOutput" title="Open Fullscreen Projector Output Window for Monitor 2">
+          <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2.5" y="3.5" width="15" height="10.5" rx="1.2"/><line x1="7" y1="17" x2="13" y2="17"/><line x1="10" y1="14" x2="10" y2="17"/></svg>
+          <span>Launch Output</span>
+        </button>
+      </div>
+
+      <div class="topbar-divider"></div>
+
+      <div class="topbar-group">
+        <button class="icon-btn" id="btnUndo" title="Undo (Ctrl+Z)">↶</button>
+        <button class="icon-btn" id="btnRedo" title="Redo (Ctrl+Y)">↷</button>
+        <button class="tb-btn" id="btnExportMp4" title="Export Pure Projector Output as H.264 MP4 (1280×800)">Export MP4</button>
+        <button class="tb-btn" id="btnSaveJson" title="Export Project Setup (.json)">Save</button>
+        <button class="tb-btn" id="btnLoadJson" title="Import Project Setup (.json)">Load</button>
+        <button class="tb-btn subtle-btn" id="btnResetDemo" title="Reset to Starter House Demo">Demo</button>
+        <input type="file" id="loadJsonInput" accept=".json,application/json" hidden />
+      </div>
+    </header>
+
+    <!-- MAIN WORKSPACE BODY -->
+    <div class="workspace-body">
+      <!-- 2. LEFT SIDEBAR: LAYER STACK -->
+      <aside class="sidebar-left">
+        <div class="panel-header">
+          <span>SURFACES &amp; LAYERS</span>
+          <span class="badge" id="surfaceCountBadge">0</span>
+        </div>
+
+        <div id="layerList" class="layer-list" role="list"></div>
+
+        <div class="sidebar-footer">
+          <div class="section-mini-title">SNAP &amp; ALIGNMENT</div>
+          <div class="snap-row">
+            <label class="chk-label"><input type="checkbox" id="chkSnapVertex" checked /> Vertex / Edge</label>
+            <label class="chk-label"><input type="checkbox" id="chkSnapGrid" /> Grid</label>
+            <input type="number" id="inputGridSize" class="num-mini" min="5" max="100" step="5" value="20" title="Snap Grid Size (px)" />
+          </div>
+          <div class="shortcut-hint">
+            <div><kbd>Shift+Click</kbd> Add point · <kbd>Alt+Click</kbd> Remove point</div>
+            <div><kbd>Drag Canvas</kbd> Pan · <kbd>Scroll</kbd> Zoom</div>
+            <div><kbd>Arrows</kbd> 1px · <kbd>Shift</kbd> 10px · <kbd>Ctrl</kbd> 0.25px</div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- 3. CENTER VIEWPORT -->
+      <main class="viewport-area" id="viewportArea">
+        <div class="stage-transform-layer" id="stageTransform">
+          <div class="stage-frame" id="stageFrame">
+            <canvas id="previewCanvas" width="1920" height="1080"></canvas>
+            <img id="refPhotoImg" class="ref-photo-overlay" alt="House reference guide" hidden />
+            <canvas id="previewLabelCanvas" width="1920" height="1080"></canvas>
+          </div>
+        </div>
+        <canvas id="overlayCanvas" class="viewport-overlay-canvas"></canvas>
+
+        <div class="viewport-drop-hint" id="viewportDropHint" hidden>
+          Drop Video (MP4/WebM) or Image (PNG/JPG/SVG) to Assign to Selected Surface
+        </div>
+
+        <!-- FLOATING PROJECTOR CALIBRATION PANEL -->
+        <div class="cal-panel" id="calPanel" hidden>
+          <div class="cal-panel-header">
+            <span class="cal-title">PROJECTOR CALIBRATION</span>
+            <button class="icon-btn-sm" id="btnCloseCalPanel" title="Exit Calibration">✕</button>
+          </div>
+          <div class="cal-panel-body">
+            <div class="cal-step-note">
+              Project your house photo onto the physical house, drag the <strong>4 amber corners</strong> (or the whole frame) until it lines up, then click <strong>Save Calibration</strong>.
+            </div>
+
+            <div class="cal-row">
+              <label class="chk-label"><input type="checkbox" id="chkProjectHousePhoto" checked /> Project House Photo</label>
+              <button class="tb-btn sm" id="btnCalUploadPhoto">Upload Photo</button>
+            </div>
+
+            <div class="slider-row compact mt6">
+              <label>Photo</label>
+              <input type="range" id="rngCalPhotoOpacity" min="0.1" max="1" step="0.02" value="0.85" />
+              <span class="val" id="valCalPhotoOpacity">85%</span>
+            </div>
+
+            <div class="cal-row mt6">
+              <label class="chk-label"><input type="checkbox" id="chkCalShowGrid" checked /> Show Surface Grids</label>
+            </div>
+
+            <div class="cal-divider"></div>
+
+            <div class="section-mini-title">CORNERS &amp; SIDES (ARROWS NUDGE)</div>
+            <div class="segmented mb6" id="calCornerSelect">
+              <button data-target="c:0" class="active">TL</button>
+              <button data-target="c:1">TR</button>
+              <button data-target="c:2">BR</button>
+              <button data-target="c:3">BL</button>
+              <button data-target="all">ALL</button>
+            </div>
+            <div class="segmented mb6" id="calSideSelect">
+              <button data-target="s:0" title="Select Top Side (TL + TR)">Top</button>
+              <button data-target="s:1" title="Select Right Side (TR + BR)">Right</button>
+              <button data-target="s:2" title="Select Bottom Side (BR + BL)">Bottom</button>
+              <button data-target="s:3" title="Select Left Side (BL + TL)">Left</button>
+            </div>
+
+            <div class="cal-quick-row" id="calTaperRow" hidden>
+              <span class="muted">Keystone:</span>
+              <button class="tb-btn sm" id="btnCalTaperIn" title="Pinch selected side inward symmetrically">Pinch</button>
+              <button class="tb-btn sm" id="btnCalTaperOut" title="Widen selected side outward symmetrically">Widen</button>
+              <span class="muted" style="font-size:10px;margin-left:auto">Alt+Drag</span>
+            </div>
+
+            <div class="cal-quick-row">
+              <span class="muted">Scale:</span>
+              <button class="tb-btn sm" id="btnCalScaleDown">−2%</button>
+              <button class="tb-btn sm" id="btnCalScaleUp">+2%</button>
+              <button class="tb-btn sm" id="btnCalResetWarp" title="Reset 4 corners to full screen">Reset</button>
+            </div>
+
+            <div class="cal-footer-actions">
+              <button class="tb-btn cal-save-btn" id="btnSaveCalibration">✓ Save Calibration</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="viewport-hud">
+          <span id="cursorCoords" class="hud-coords">X: 0.0  Y: 0.0</span>
+          <div class="hud-sep"></div>
+          <button class="hud-btn" id="btnZoomOut" title="Zoom Out">−</button>
+          <span id="zoomReadout" class="hud-zoom">100%</span>
+          <button class="hud-btn" id="btnZoomIn" title="Zoom In">+</button>
+          <button class="hud-btn" id="btnZoomFit" title="Fit Canvas (0)">Fit</button>
+        </div>
+      </main>
+
+      <!-- 4. RIGHT INSPECTOR -->
+      <aside class="sidebar-right">
+        <div class="panel-header">
+          <span>INSPECTOR</span>
+          <span class="badge accent" id="selectedTypeBadge">—</span>
+        </div>
+
+        <div id="inspectorEmpty" class="inspector-empty">
+          Select a surface on the canvas or layer stack to edit its media, shader, edge feathering, and exact vertex coordinates.
+        </div>
+
+        <div id="inspectorContent" class="inspector-scroll" hidden>
+          <!-- Identity & Mesh Controls -->
+          <section class="insp-section">
+            <div class="row-gap">
+              <input type="text" id="inspName" class="text-input" placeholder="Surface Name" />
+              <button class="tb-btn sm" id="btnDuplicateSurf" title="Duplicate Surface">Copy</button>
+              <button class="tb-btn sm danger" id="btnDeleteSurf" title="Delete Surface">Del</button>
+            </div>
+
+            <div class="row-gap mt6" id="gridSubdivRow" hidden>
+              <label class="field-lbl">Grid Mesh</label>
+              <div class="segmented" id="gridSubdivBtns">
+                <button data-grid="3">3×3</button>
+                <button data-grid="4">4×4</button>
+                <button data-grid="5">5×5</button>
+              </div>
+            </div>
+
+            <div class="row-gap mt6" id="polyActionsRow" hidden>
+              <button class="tb-btn sm full" id="btnAddPolyVertex">+ Insert Vertex</button>
+              <button class="tb-btn sm full" id="btnRemovePolyVertex">− Remove Selected</button>
+            </div>
+          </section>
+
+          <!-- Source Selection -->
+          <section class="insp-section" id="sourceSection">
+            <div class="section-title">SOURCE</div>
+            <div class="segmented mb8" id="sourceTypeTabs">
+              <button data-src="shader">Shader</button>
+              <button data-src="media">Media</button>
+              <button data-src="color">Solid Color</button>
+            </div>
+
+            <!-- SHADER CONTROLS -->
+            <div id="shaderControls">
+              <div class="field-row">
+                <label class="field-lbl">Generator</label>
+                <select id="selectShader" class="select-input"></select>
+              </div>
+              <div class="color-pair">
+                <label class="color-field">
+                  <span>Primary</span>
+                  <input type="color" id="shaderColor1" value="#00f0ff" />
+                </label>
+                <label class="color-field">
+                  <span>Secondary</span>
+                  <input type="color" id="shaderColor2" value="#ff2a85" />
+                </label>
+              </div>
+              <div id="shaderDynamicSliders"></div>
+            </div>
+
+            <!-- MEDIA CONTROLS -->
+            <div id="mediaControls" hidden>
+              <div class="dropzone" id="mediaDropzone">
+                <div>Drop MP4 / WebM / PNG / JPG / SVG</div>
+                <button class="tb-btn sm mt6" id="btnBrowseMedia">Browse Local Media</button>
+                <input type="file" id="mediaFileInput" accept="video/mp4,video/webm,image/png,image/jpeg,image/svg+xml,image/webp" multiple hidden />
+              </div>
+
+              <div class="media-lib-list" id="mediaLibraryList"></div>
+
+              <div id="videoPlaybackBox" class="sub-box" hidden>
+                <div class="section-mini-title">VIDEO PLAYBACK</div>
+                <div class="row-gap mb6">
+                  <button class="tb-btn sm" id="btnVideoPlayPause">Pause</button>
+                  <label class="chk-label"><input type="checkbox" id="chkVideoLoop" checked /> Loop</label>
+                </div>
+                <div class="slider-row">
+                  <label>Speed</label>
+                  <input type="range" id="rngVideoSpeed" min="0.1" max="3.0" step="0.05" value="1" />
+                  <span class="val" id="valVideoSpeed">1.00x</span>
+                </div>
+                <div class="slider-row">
+                  <label>Trim Start</label>
+                  <input type="range" id="rngVideoStart" min="0" max="0.95" step="0.01" value="0" />
+                  <span class="val" id="valVideoStart">0%</span>
+                </div>
+                <div class="slider-row">
+                  <label>Trim End</label>
+                  <input type="range" id="rngVideoEnd" min="0.05" max="1" step="0.01" value="1" />
+                  <span class="val" id="valVideoEnd">100%</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- SOLID COLOR CONTROLS -->
+            <div id="colorControls" hidden>
+              <label class="color-field full">
+                <span>Fill Color</span>
+                <input type="color" id="solidColorInput" value="#00e5ff" />
+              </label>
+            </div>
+          </section>
+
+          <!-- Compositing & Blend -->
+          <section class="insp-section">
+            <div class="section-title">COMPOSITING</div>
+            <div class="slider-row">
+              <label>Opacity</label>
+              <input type="range" id="rngOpacity" min="0" max="1" step="0.01" value="1" />
+              <span class="val" id="valOpacity">100%</span>
+            </div>
+            <div class="field-row" id="blendModeRow">
+              <label class="field-lbl">Blend Mode</label>
+              <select id="selectBlendMode" class="select-input">
+                <option value="normal">Normal</option>
+                <option value="additive">Additive</option>
+                <option value="screen">Screen</option>
+                <option value="multiply">Multiply</option>
+              </select>
+            </div>
+          </section>
+
+          <!-- Edge Softening / Feathering -->
+          <section class="insp-section">
+            <div class="section-title">EDGE FEATHERING</div>
+            <div class="slider-row">
+              <label>Top</label>
+              <input type="range" id="rngFeatherTop" min="0" max="0.5" step="0.005" value="0" />
+              <span class="val" id="valFeatherTop">0%</span>
+            </div>
+            <div class="slider-row">
+              <label>Bottom</label>
+              <input type="range" id="rngFeatherBottom" min="0" max="0.5" step="0.005" value="0" />
+              <span class="val" id="valFeatherBottom">0%</span>
+            </div>
+            <div class="slider-row">
+              <label>Left</label>
+              <input type="range" id="rngFeatherLeft" min="0" max="0.5" step="0.005" value="0" />
+              <span class="val" id="valFeatherLeft">0%</span>
+            </div>
+            <div class="slider-row">
+              <label>Right</label>
+              <input type="range" id="rngFeatherRight" min="0" max="0.5" step="0.005" value="0" />
+              <span class="val" id="valFeatherRight">0%</span>
+            </div>
+          </section>
+
+          <!-- UV Crop / Scale / Rotation -->
+          <section class="insp-section" id="uvSection">
+            <div class="section-title">
+              <span>UV TRANSFORM</span>
+              <button class="link-btn" id="btnResetUv">Reset</button>
+            </div>
+            <div class="slider-row">
+              <label>Scale</label>
+              <input type="range" id="rngUvScale" min="0.2" max="4.0" step="0.02" value="1" />
+              <span class="val" id="valUvScale">1.00</span>
+            </div>
+            <div class="slider-row">
+              <label>Rotation</label>
+              <input type="range" id="rngUvRot" min="-180" max="180" step="1" value="0" />
+              <span class="val" id="valUvRot">0°</span>
+            </div>
+            <div class="slider-row">
+              <label>Crop X</label>
+              <input type="range" id="rngCropX" min="0" max="0.9" step="0.01" value="0" />
+              <span class="val" id="valCropX">0%</span>
+            </div>
+            <div class="slider-row">
+              <label>Crop Y</label>
+              <input type="range" id="rngCropY" min="0" max="0.9" step="0.01" value="0" />
+              <span class="val" id="valCropY">0%</span>
+            </div>
+            <div class="slider-row">
+              <label>Crop W</label>
+              <input type="range" id="rngCropW" min="0.1" max="1" step="0.01" value="1" />
+              <span class="val" id="valCropW">100%</span>
+            </div>
+            <div class="slider-row">
+              <label>Crop H</label>
+              <input type="range" id="rngCropH" min="0.1" max="1" step="0.01" value="1" />
+              <span class="val" id="valCropH">100%</span>
+            </div>
+            <div class="row-gap mt6">
+              <label class="chk-label"><input type="checkbox" id="chkFlipX" /> Flip H</label>
+              <label class="chk-label"><input type="checkbox" id="chkFlipY" /> Flip V</label>
+            </div>
+          </section>
+
+          <!-- Exact Vertex Coordinates -->
+          <section class="insp-section">
+            <div class="section-title">
+              <span>VERTEX COORDINATES</span>
+              <span id="vertexIndexLabel" class="muted">Pt #1</span>
+            </div>
+            <div id="vertexPillBar" class="vertex-pills"></div>
+            <div class="coord-grid">
+              <label class="coord-field">
+                <span>X (px)</span>
+                <input type="number" id="inputVertexX" step="0.25" />
+              </label>
+              <label class="coord-field">
+                <span>Y (px)</span>
+                <input type="number" id="inputVertexY" step="0.25" />
+              </label>
+            </div>
+          </section>
+        </div>
+      </aside>
+    </div>
+
+    <!-- 5. BOTTOM DOCK: SCENE / CUE DECK -->
+    <footer class="bottom-dock">
+      <div class="dock-controls">
+        <div class="dock-title-row">
+          <span class="section-mini-title">SCENES &amp; CUES</span>
+          <div class="row-gap">
+            <button class="tb-btn sm" id="btnAddScene" title="Capture current look as a new Scene">+ Scene</button>
+            <button class="tb-btn sm" id="btnUpdateScene" title="Overwrite active Scene with current settings">Update</button>
+          </div>
+        </div>
+        <div class="slider-row compact">
+          <label>Fade</label>
+          <input type="range" id="rngTransition" min="0" max="5" step="0.1" value="1.2" />
+          <span class="val" id="valTransition">1.2s</span>
+        </div>
+        <div class="playlist-row">
+          <label class="chk-label"><input type="checkbox" id="chkPlaylist" /> Auto Loop</label>
+          <input type="number" id="inputPlaylistSec" class="num-mini" min="3" max="300" step="1" value="12" title="Seconds per scene" />
+          <span class="muted">s</span>
+          <span id="playlistCountdown" class="countdown-pill" hidden></span>
+        </div>
+      </div>
+
+      <div id="sceneDeck" class="scene-deck"></div>
+    </footer>
+  </div>
+
+  <!-- EXPORT MP4 (H.264) MODAL -->
+  <div id="exportModal" class="modal-backdrop" hidden>
+    <div class="modal-card" role="dialog" aria-labelledby="exportModalTitle">
+      <div class="modal-header">
+        <span id="exportModalTitle">Export Projection Video (H.264 MP4)</span>
+        <button class="icon-btn-sm" id="btnCloseExportModal" title="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-note">
+          Renders pure projector output (no outlines, no labels, no reference photo, clean black masks) into a standalone H.264 <code>.mp4</code> file.
+        </p>
+
+        <div class="field-row">
+          <label class="field-lbl">Resolution</label>
+          <select id="exportResPreset" class="select-input">
+            <option value="1280x800" selected>1280 × 800 (Projector Native 16:10)</option>
+            <option value="1920x1080">1920 × 1080 (Full HD 16:9)</option>
+            <option value="1280x720">1280 × 720 (HD 16:9)</option>
+            <option value="custom">Custom Resolution...</option>
+          </select>
+        </div>
+
+        <div class="coord-grid mb8">
+          <label class="coord-field">
+            <span>Width (px)</span>
+            <input type="number" id="exportWidth" min="320" max="3840" step="2" value="1280" />
+          </label>
+          <label class="coord-field">
+            <span>Height (px)</span>
+            <input type="number" id="exportHeight" min="240" max="2160" step="2" value="800" />
+          </label>
+        </div>
+
+        <div class="coord-grid mb8">
+          <label class="coord-field">
+            <span>Duration (sec)</span>
+            <input type="number" id="exportDuration" min="1" max="180" step="1" value="10" />
+          </label>
+          <label class="coord-field">
+            <span>Frame Rate (FPS)</span>
+            <select id="exportFps" class="select-input">
+              <option value="30" selected>30 fps</option>
+              <option value="60">60 fps</option>
+              <option value="24">24 fps</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="slider-row">
+          <label>Bitrate</label>
+          <input type="range" id="exportBitrate" min="4" max="24" step="1" value="10" />
+          <span class="val" id="valExportBitrate">10 Mbps</span>
+        </div>
+
+        <div class="row-gap mt6 mb8">
+          <label class="chk-label"><input type="checkbox" id="chkExportCycleScenes" /> Auto-cycle all scenes every</label>
+          <input type="number" id="exportSceneInterval" class="num-mini" min="2" max="60" step="1" value="5" />
+          <span class="muted">sec</span>
+        </div>
+
+        <div id="exportProgressBox" class="export-progress-box" hidden>
+          <div class="export-status" id="exportStatusText">Preparing H.264 encoder...</div>
+          <div class="export-bar-track">
+            <div class="export-bar-fill" id="exportBarFill"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button class="tb-btn" id="btnCancelExport">Cancel</button>
+        <button class="tb-btn primary-btn" id="btnStartExport">Export H.264 MP4</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" hidden></div>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
