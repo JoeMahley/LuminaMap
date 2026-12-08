@@ -276,10 +276,27 @@ export function buildSurfaceGeometry(surface, canvasW = CANVAS_W, canvasH = CANV
   const pts = surface.points || [];
   const verts = [];
   let perimeter = [];
+  let edgeLens = [100, 100, 100, 100];
+  let shortSpan = [100, 100];
+  let longSpan = [100, 100];
+  let surfBounds = [100, 100];
 
   if (surface.type === 'quad' && pts.length === 4) {
     const M = computeQuadInverseHomography(pts);
     perimeter = pts.map((p) => ({ x: p.x, y: p.y }));
+    const topL = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+    const rightL = Math.hypot(pts[2].x - pts[1].x, pts[2].y - pts[1].y);
+    const botL = Math.hypot(pts[3].x - pts[2].x, pts[3].y - pts[2].y);
+    const leftL = Math.hypot(pts[0].x - pts[3].x, pts[0].y - pts[3].y);
+    const b = getBounds(pts);
+    edgeLens = [Math.max(4, topL), Math.max(4, rightL), Math.max(4, botL), Math.max(4, leftL)];
+    const sU = Math.max(8, Math.min(edgeLens[0], edgeLens[2]));
+    const lU = Math.max(sU, Math.max(edgeLens[0], edgeLens[2]));
+    const sV = Math.max(8, Math.min(edgeLens[1], edgeLens[3]));
+    const lV = Math.max(sV, Math.max(edgeLens[1], edgeLens[3]));
+    shortSpan = [sU, sV];
+    longSpan = [lU, lV];
+    surfBounds = [b.w, b.h];
 
     if (M) {
       // Exact perspective-correct projective coordinates (s, t, r) = M * (x, y, 1)
@@ -355,6 +372,24 @@ export function buildSurfaceGeometry(surface, canvasW = CANVAS_W, canvasH = CANV
       const idx = Math.round(((sideSteps - i) / sideSteps) * subdiv);
       perimeter.push({ x: grid[idx][0].x, y: grid[idx][0].y });
     }
+
+    // Measure curved top, right, bottom, left arc lengths for short-edge count conservation
+    let topL = 0, rightL = 0, botL = 0, leftL = 0;
+    for (let i = 0; i < subdiv; i++) {
+      topL += Math.hypot(grid[0][i + 1].x - grid[0][i].x, grid[0][i + 1].y - grid[0][i].y);
+      botL += Math.hypot(grid[subdiv][i + 1].x - grid[subdiv][i].x, grid[subdiv][i + 1].y - grid[subdiv][i].y);
+      leftL += Math.hypot(grid[i + 1][0].x - grid[i][0].x, grid[i + 1][0].y - grid[i][0].y);
+      rightL += Math.hypot(grid[i + 1][subdiv].x - grid[i][subdiv].x, grid[i + 1][subdiv].y - grid[i][subdiv].y);
+    }
+    const b = getBounds(pts);
+    edgeLens = [Math.max(4, topL), Math.max(4, rightL), Math.max(4, botL), Math.max(4, leftL)];
+    const sU = Math.max(8, Math.min(edgeLens[0], edgeLens[2]));
+    const lU = Math.max(sU, Math.max(edgeLens[0], edgeLens[2]));
+    const sV = Math.max(8, Math.min(edgeLens[1], edgeLens[3]));
+    const lV = Math.max(sV, Math.max(edgeLens[1], edgeLens[3]));
+    shortSpan = [sU, sV];
+    longSpan = [lU, lV];
+    surfBounds = [b.w, b.h];
   } else {
     // Polygon or Blackout Mask (N-point freeform)
     const bounds = getBounds(pts);
@@ -367,6 +402,18 @@ export function buildSurfaceGeometry(surface, canvasW = CANVAS_W, canvasH = CANV
       verts.push(nx, ny, u, v, 1.0, p.x, p.y);
     }
     perimeter = pts.slice(0, 32).map((p) => ({ x: p.x, y: p.y }));
+    const topPts = pts.filter((p) => p.y <= bounds.minY + bounds.h * 0.35);
+    const botPts = pts.filter((p) => p.y >= bounds.maxY - bounds.h * 0.35);
+    const topSpan = topPts.length >= 2
+      ? Math.max(...topPts.map((p) => p.x)) - Math.min(...topPts.map((p) => p.x))
+      : bounds.w * 0.45;
+    const botSpan = botPts.length >= 2
+      ? Math.max(...botPts.map((p) => p.x)) - Math.min(...botPts.map((p) => p.x))
+      : bounds.w;
+    edgeLens = [Math.max(8, topSpan), bounds.h, Math.max(8, botSpan), bounds.h];
+    shortSpan = [Math.max(8, Math.min(edgeLens[0], edgeLens[2])), Math.max(8, bounds.h)];
+    longSpan = [Math.max(shortSpan[0], bounds.w), Math.max(8, bounds.h)];
+    surfBounds = [bounds.w, bounds.h];
   }
 
   // Compute centroid for calibration label placement
@@ -386,6 +433,12 @@ export function buildSurfaceGeometry(surface, canvasW = CANVAS_W, canvasH = CANV
     vertexCount: verts.length / 7,
     perimeter,
     centroid: { x: cx, y: cy },
+    metrics: {
+      edgeLens,
+      shortSpan,
+      longSpan,
+      bounds: surfBounds,
+    },
   };
 }
 

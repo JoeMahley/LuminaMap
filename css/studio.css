@@ -114,6 +114,19 @@ a.tb-btn {
   border-color: rgba(0, 229, 255, 0.45);
 }
 
+.xmas-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.xmas-layers-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 8px;
+}
+
 /* ============================================================================
  * TOP TOOLBAR
  * ============================================================================ */
@@ -926,6 +939,36 @@ kbd {
   font-size: 10.5px;
   color: var(--text-main);
   text-align: right;
+  cursor: text;
+  border-radius: 3px;
+  padding: 1px 2px;
+}
+
+.slider-row .val:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--accent);
+}
+
+.val-edit-input {
+  width: 100%;
+  min-width: 0;
+  height: 18px;
+  padding: 0 2px;
+  border: 1px solid var(--accent);
+  border-radius: 3px;
+  background: var(--bg-input);
+  color: #ffffff;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  text-align: right;
+  outline: none;
+  -moz-appearance: textfield;
+}
+
+.val-edit-input::-webkit-inner-spin-button,
+.val-edit-input::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
 }
 
 input[type="range"] {

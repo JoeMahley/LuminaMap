@@ -74,6 +74,16 @@ export const SHADER_CATALOG = [
       { key: 'param2', label: 'Mortar Glow', min: 0.1, max: 1.0, step: 0.01 },
     ],
   },
+  {
+    id: 'fair_isle_sweater',
+    name: 'Holiday: Fair Isle Sweater',
+    description: 'Perspective-warped red, forest-green & white knit facade with snowflakes, Nordic trim & leaping reindeer',
+    params: [
+      { key: 'speed', label: 'Motion Speed', min: -2.0, max: 2.5, step: 0.05 },
+      { key: 'param1', label: 'Short-Edge Density', min: 0.1, max: 1.0, step: 0.01 },
+      { key: 'param2', label: 'Relief & Glow', min: 0.1, max: 1.0, step: 0.01 },
+    ],
+  },
   // All modular physics animations from js/animations/ are registered automatically
   ...PHYSICS_ANIMATIONS.map(({ id, name, description, params }) => ({
     id,
@@ -110,7 +120,7 @@ out vec4 fragColor;
 
 // Source Mode:
 // 0 = media, 1 = solid color, 2 = mask (blackout),
-// 10 = outline, 11 = gradient, 12 = plasma, 13 = weather, 14 = starfield, 15 = brick
+// 10 = outline, 11 = gradient, 12 = plasma, 13 = weather, 14 = starfield, 15 = brick, 16 = fair_isle_sweater
 uniform int uMode;
 uniform float uTime;
 uniform float uOpacity;
@@ -125,6 +135,11 @@ uniform float uParam2;
 uniform vec4 uUvCrop;        // (cropX, cropY, cropW, cropH)
 uniform vec4 uUvXform;       // (scale, rotationRad, flipX, flipY)
 uniform vec4 uFeather;       // (top, bottom, left, right) in 0..0.5
+
+// Perspective & short-edge surface metrics (in logical canvas pixels)
+uniform vec4 uEdgeLens;      // (topLen, rightLen, bottomLen, leftLen)
+uniform vec4 uShortLongSpan; // (shortU, longU, shortV, longV)
+uniform vec2 uSurfCenter;    // Normalized surface centroid in canvas UV (0..1)
 
 // Media texture
 uniform sampler2D uTexture;
@@ -209,13 +224,41 @@ float computeFeatherAlpha(vec2 uv) {
   return a;
 }
 
+// Short-edge count conservation: computes consistent repeating element counts
+// from the shortest span (uShortLongSpan.x, uShortLongSpan.z) so trapezoidal
+// or tapered surfaces keep identical element counts from narrow to wide edge.
+vec2 shortEdgeGridCount(float targetCellPx) {
+  float sU = max(16.0, uShortLongSpan.x);
+  float sV = max(16.0, uShortLongSpan.z);
+  float cell = max(3.5, targetCellPx);
+  return vec2(max(2.0, floor(sU / cell + 0.5)), max(2.0, floor(sV / cell + 0.5)));
+}
+
+// Screen-space derivative anti-aliased step (prevents shimmering on receding edges)
+float aaSmooth(float edge, float x) {
+  float w = max(1e-4, fwidth(x) * 1.2);
+  return smoothstep(edge - w, edge + w, x);
+}
+
+// Procedural surface micro-relief shading from a scalar height field using dFdx/dFdy
+vec3 applyReliefLighting(vec3 baseCol, float heightVal, float reliefDepth, vec2 uv) {
+  float dx = dFdx(heightVal);
+  float dy = dFdy(heightVal);
+  vec3 n = normalize(vec3(-dx * reliefDepth * 12.0, -dy * reliefDepth * 12.0, 1.0));
+  vec3 lightDir = normalize(vec3(-0.35, -0.55, 0.76));
+  float diff = clamp(dot(n, lightDir), 0.28, 1.24);
+  float edgeVignette = 0.88 + 0.12 * sin(clamp(uv.x, 0.0, 1.0) * 3.14159) * sin(clamp(uv.y, 0.0, 1.0) * 3.14159);
+  return baseCol * diff * edgeVignette;
+}
+
 // Procedural Shader 10: Neon / Laser Outline Tracer
 vec4 evalOutline(vec2 uv, vec2 perim) {
   float distPx = perim.x;
   float arc = perim.y;
 
-  float thickness = mix(2.0, 26.0, uParam1);
-  float glowRadius = mix(8.0, 72.0, uParam2);
+  float zoom = max(0.2, uUvXform.x);
+  float thickness = mix(2.0, 26.0, uParam1) * zoom;
+  float glowRadius = mix(8.0, 72.0, uParam2) * zoom;
 
   // Traveling dual laser beams along exact polygon perimeter
   float head1 = fract(uTime * uSpeed * 0.28);
@@ -280,9 +323,9 @@ vec4 evalPlasma(vec2 uv) {
   return vec4(col, 1.0);
 }
 
-// Procedural Shader 13: Rain / Snow Particles
+// Procedural Shader 13: Rain / Snow Particles (Short-Edge Aspect & Derivative AA)
 vec4 evalWeather(vec2 uv) {
-  float density = mix(6.0, 22.0, uParam1);
+  vec2 baseGrid = shortEdgeGridCount(mix(56.0, 20.0, uParam1));
   float isRain = uParam2; // 0 = fluffy snow, 1 = rain streaks
   float t = uTime * max(0.05, uSpeed);
   vec3 bg = uColor2 * 0.32;
@@ -290,9 +333,9 @@ vec4 evalWeather(vec2 uv) {
 
   for (int layer = 0; layer < 4; layer++) {
     float fl = float(layer);
-    float scale = density * (0.65 + fl * 0.42);
+    vec2 scale = baseGrid * (0.65 + fl * 0.42);
     float fallRate = mix(0.22, 1.15, isRain) * (0.7 + fl * 0.35);
-    vec2 p = uv * vec2(scale, scale * mix(1.0, 0.32, isRain));
+    vec2 p = uv * vec2(scale.x, scale.y * mix(1.0, 0.32, isRain));
     p.y -= t * fallRate;
     p.x += sin(t * (0.7 + fl * 0.25) + fl * 2.1 + p.y * 0.35) * mix(0.45, 0.06, isRain);
 
@@ -302,11 +345,11 @@ vec4 evalWeather(vec2 uv) {
     vec2 offset = (rnd - 0.5) * 0.65;
     vec2 diff = f - offset;
 
-    // Snow: circular soft bokeh; Rain: vertical crisp streak
     diff.x *= mix(1.0, 5.5, isRain);
     float d = length(diff);
+    float aa = max(0.02, fwidth(d) * 1.15);
     float radius = mix(0.22, 0.16, isRain) * (0.55 + 0.6 * rnd.x);
-    float particle = smoothstep(radius, radius * 0.1, d);
+    float particle = smoothstep(radius + aa, max(0.01, radius * 0.15 - aa), d);
     accum += particle * (0.45 + 0.55 * (1.0 - fl * 0.2));
   }
 
@@ -315,16 +358,16 @@ vec4 evalWeather(vec2 uv) {
   return vec4(col, alpha);
 }
 
-// Procedural Shader 14: Twinkling Starfield
+// Procedural Shader 14: Twinkling Starfield (Short-Edge Aspect & Derivative AA)
 vec4 evalStarfield(vec2 uv) {
-  float density = mix(10.0, 34.0, uParam1);
+  vec2 baseGrid = shortEdgeGridCount(mix(44.0, 16.0, uParam1));
   float t = uTime * uSpeed;
   vec3 bg = mix(uColor2 * 0.25, uColor2 * 0.08, uv.y);
   vec3 stars = vec3(0.0);
 
   for (int layer = 0; layer < 3; layer++) {
     float fl = float(layer);
-    vec2 grid = uv * density * (1.0 + fl * 0.65);
+    vec2 grid = uv * baseGrid * (1.0 + fl * 0.65);
     vec2 cell = floor(grid);
     vec2 f = fract(grid) - 0.5;
     vec2 rnd = hash22(cell + fl * 41.7);
@@ -332,15 +375,15 @@ vec4 evalStarfield(vec2 uv) {
     if (rnd.x > 0.42) {
       vec2 pos = (rnd - 0.5) * 0.72;
       float d = length(f - pos);
+      float aa = max(0.015, fwidth(d) * 1.1);
       float twinkle = 0.45 + 0.55 * sin(t * (2.0 + rnd.y * 5.0) + rnd.x * 62.8);
-      float core = smoothstep(0.11, 0.0, d) * twinkle;
+      float core = smoothstep(0.11 + aa, max(0.0, 0.02 - aa), d) * twinkle;
       float flare = exp(-d * 18.0) * twinkle * (0.35 + 0.65 * uParam2);
       vec3 tint = mix(vec3(1.0), uColor1, rnd.y);
       stars += tint * (core + flare);
     }
   }
 
-  // Occasional shooting star when uParam2 > 0.2
   if (uParam2 > 0.15) {
     float cycle = fract(t * 0.22);
     vec2 start = vec2(0.15 + 0.6 * hash21(vec2(floor(t * 0.22), 3.1)), 0.15);
@@ -356,10 +399,11 @@ vec4 evalStarfield(vec2 uv) {
   return vec4(bg + stars, 1.0);
 }
 
-// Procedural Shader 15: Architectural Brick / Stone Pulse
+// Procedural Shader 15: Architectural Brick / Stone Pulse (Short-Edge Count & Relief Lighting)
 vec4 evalBrick(vec2 uv) {
-  float cols = mix(4.0, 14.0, uParam1);
-  float rows = cols * 1.8;
+  vec2 counts = shortEdgeGridCount(mix(88.0, 26.0, uParam1));
+  float cols = counts.x;
+  float rows = max(2.0, floor(counts.y * 1.8 + 0.5));
   vec2 st = vec2(uv.x * cols, uv.y * rows);
   float rowId = floor(st.y);
   st.x += mod(rowId, 2.0) * 0.5; // running-bond brick stagger
@@ -369,16 +413,154 @@ vec4 evalBrick(vec2 uv) {
   float mortarW = 0.07;
   float edgeX = min(f.x, 1.0 - f.x);
   float edgeY = min(f.y, 1.0 - f.y);
-  float mortar = 1.0 - smoothstep(mortarW * 0.4, mortarW, min(edgeX, edgeY * 0.65));
+  float edgeDist = min(edgeX, edgeY * 0.65);
+  float aa = max(0.005, fwidth(edgeDist) * 1.2);
+  float mortar = 1.0 - smoothstep(mortarW * 0.4 - aa, mortarW + aa, edgeDist);
+  float brickHeight = smoothstep(0.0, mortarW * 1.6, edgeDist);
 
   float rnd = hash21(brickId);
   float wave = 0.5 + 0.5 * sin(uv.y * 5.0 - uTime * uSpeed * 2.2 + uv.x * 2.5 + rnd * 1.8);
   float pulse = pow(wave, 2.5);
 
   vec3 stoneCol = uColor1 * (0.28 + 0.42 * rnd) + uColor2 * pulse * 0.65;
+  stoneCol = applyReliefLighting(stoneCol, brickHeight, 0.75, uv);
   vec3 mortarCol = mix(uColor2, vec3(1.0), 0.35) * (0.3 + 0.9 * pulse) * (0.4 + uParam2);
   vec3 col = mix(stoneCol, mortarCol, mortar);
   return vec4(col, 1.0);
+}
+
+// Knitted stitch leaping reindeer silhouette in normalized motif coordinates
+float isReindeerStitch(vec2 p) {
+  // p.x in [-8..8], p.y in [-6..6] (positive y downward)
+  float x = p.x;
+  float y = p.y;
+  // Body torso
+  float body = step(abs(x + 0.5), 3.2) * step(abs(y - 0.5), 1.3);
+  // Arched neck & head
+  float neck = step(abs(x - 2.6), 1.0) * step(-2.8, y) * step(y, 0.2);
+  float head = step(2.8, x) * step(x, 5.2) * step(-3.6, y) * step(y, -2.0);
+  // Antlers
+  float ant1 = step(1.0, x) * step(x, 3.2) * step(-5.5, y) * step(y, -3.5) * step(abs((x - 2.2) + (y + 4.5) * 0.6), 0.75);
+  float ant2 = step(2.8, x) * step(x, 4.4) * step(-5.2, y) * step(y, -3.5) * step(abs(x - 3.6), 0.6);
+  // Tail
+  float tail = step(-4.8, x) * step(x, -3.2) * step(-1.4, y) * step(y, 0.2);
+  // Forelegs (leaping) & hind legs (extended)
+  float fLeg1 = step(2.2, x) * step(x, 4.6) * step(1.3, y) * step(y, 3.8) * step(abs((x - 2.4) - (y - 1.3) * 0.8), 0.75);
+  float fLeg2 = step(1.2, x) * step(x, 2.3) * step(1.5, y) * step(y, 4.8);
+  float hLeg1 = step(-5.2, x) * step(x, -2.4) * step(1.3, y) * step(y, 4.6) * step(abs((x + 2.5) + (y - 1.3) * 0.85), 0.75);
+  float hLeg2 = step(-2.2, x) * step(x, -1.1) * step(1.5, y) * step(y, 4.5);
+  return clamp(body + neck + head + ant1 + ant2 + tail + fLeg1 + fLeg2 + hLeg1 + hLeg2, 0.0, 1.0);
+}
+
+// Procedural Shader 16: Holiday Fair Isle Sweater (Perspective, Short-Edge Count & Knit Relief)
+vec4 evalFairIsleSweater(vec2 uv) {
+  // Conserve stitch & motif counts along the short edge of trapezoidal/angled quads
+  vec2 counts = shortEdgeGridCount(mix(18.0, 6.0, uParam1));
+  float cols = max(24.0, floor(counts.x / 12.0 + 0.5) * 12.0);
+  float rows = max(36.0, floor(counts.y / 12.0 + 0.5) * 12.0);
+
+  vec2 st = vec2(uv.x * cols, uv.y * rows);
+  vec2 cell = floor(st);
+  vec2 f = fract(st);
+
+  // Screen-space derivative AA to prevent shimmering when stitches recede
+  float fw = max(fwidth(st.x), fwidth(st.y));
+  float stitchVis = 1.0 - smoothstep(0.45, 1.25, fw);
+
+  // V-shaped knitted yarn stitch micro-relief
+  float vx = abs(f.x - 0.5) * 2.0;
+  float vy = fract(f.y + vx * 0.45);
+  float yarnProfile = sin(clamp(vy, 0.0, 1.0) * 3.14159) * (0.45 + 0.55 * sin(clamp(vx, 0.0, 1.0) * 3.14159));
+  float heightField = mix(0.5, yarnProfile, stitchVis);
+
+  int r = int(mod(cell.y, 36.0));
+  int c = int(mod(cell.x, 24.0));
+  int mc = int(mod(cell.x, 12.0));
+
+  vec3 forestGreen = vec3(0.02, 0.34, 0.13);
+  vec3 brightGreen = vec3(0.06, 0.58, 0.22);
+  vec3 crimsonRed = vec3(0.76, 0.06, 0.14);
+  vec3 deepRed = vec3(0.52, 0.03, 0.09);
+  vec3 knitWhite = vec3(0.97, 0.98, 1.0);
+  vec3 goldTrim = vec3(0.98, 0.80, 0.28);
+
+  vec3 yarnCol = forestGreen;
+  float glowMask = 0.0;
+
+  if (r == 0 || r == 1 || r == 26 || r == 27) {
+    // Sawtooth geometric white & crimson border
+    bool tooth = ((c + r) % 2) == 0;
+    yarnCol = tooth ? knitWhite : crimsonRed;
+    glowMask = tooth ? 0.55 : 0.15;
+  } else if (r == 12 || r == 13) {
+    // Chevron white & gold trim band
+    bool chev = ((c + r) % 3) == 0;
+    yarnCol = chev ? goldTrim : knitWhite;
+    glowMask = 0.65;
+  } else if (r >= 14 && r <= 25) {
+    // Crimson festive band alternating 8-point Nordic snowflakes & leaping reindeer
+    int bandBlock = int(floor(cell.x / 24.0));
+    bool isReindeerBay = (bandBlock % 2) == 1 && (c >= 4 && c <= 19);
+    if (isReindeerBay) {
+      vec2 rp = vec2(float(c - 12), float(r - 20));
+      // Mirror reindeer symmetrically on alternating bays
+      if ((bandBlock % 4) == 3) rp.x = -rp.x;
+      float rd = isReindeerStitch(rp);
+      if (rd > 0.5) {
+        yarnCol = knitWhite;
+        glowMask = 0.85;
+      } else {
+        yarnCol = ((c + r) % 2 == 0) ? crimsonRed : deepRed;
+      }
+    } else {
+      int sr = r - 14; // 0..11
+      int dr = abs(sr - 5);
+      int dc = abs(mc - 6);
+      bool isFlake =
+        (dr == 0 && dc <= 4) ||
+        (dc == 0 && dr <= 4) ||
+        (dr == dc && dr <= 3) ||
+        (dr == 3 && dc == 1) ||
+        (dc == 3 && dr == 1);
+      if (isFlake) {
+        yarnCol = knitWhite;
+        glowMask = 0.82;
+      } else {
+        yarnCol = ((c + r) % 2 == 0) ? crimsonRed : deepRed;
+      }
+    }
+  } else {
+    // Forest-green field with repeating diamond lattice & twinkling star stitches
+    int er = (r <= 11) ? (r - 2) : (r - 28);
+    int dc = abs(mc - 6);
+    int dr = abs(er - 4);
+    if (dc + dr == 4 && r <= 11) {
+      yarnCol = brightGreen;
+      glowMask = 0.25;
+    } else if ((dc == 0 && dr == 0) || (dc == 1 && dr == 1 && r <= 11)) {
+      yarnCol = knitWhite;
+      glowMask = 0.7;
+    } else if (mc == 0 && (er == 2 || er == 6)) {
+      yarnCol = goldTrim;
+      glowMask = 0.65;
+    } else {
+      yarnCol = ((c + r * 2) % 3 == 0) ? brightGreen * 0.72 : forestGreen;
+    }
+  }
+
+  // Gentle organic motion: warm shimmer wave + twinkling star stitches
+  float t = uTime * uSpeed;
+  float shimmer = 0.88 + 0.16 * sin(uv.y * 6.28318 - t * 1.4 + uv.x * 3.14159);
+  float rnd = hash21(cell);
+  float twinkle = (glowMask > 0.45 && rnd > 0.62)
+    ? (0.75 + 0.55 * sin(t * (2.2 + rnd * 3.5) + rnd * 62.8))
+    : 1.0;
+
+  vec3 lit = applyReliefLighting(yarnCol, heightField, mix(0.25, 1.35, uParam2), uv);
+  lit *= shimmer * twinkle;
+  lit += yarnCol * glowMask * uParam2 * 0.35;
+
+  return vec4(clamp(lit, 0.0, 1.35), 1.0);
 }
 
 // Calibration Test Pattern Overlay
@@ -434,9 +616,22 @@ void main() {
   vec2 xUv = transformUV(uv);
 
   if (uMode == 20) {
-    // World-space architectural physics trick texture (1:1 aligned with physical house coordinates)
+    // World-space architectural physics trick texture (1:1 locked to physical house borders & obstacles;
+    // Zoom scales particle/object sizes via sizeScale in physics-tricks.js without shifting collision edges)
     vec2 worldUv = clamp(vCanvasPos / max(uCanvasSize, vec2(1.0)), 0.0, 1.0);
     vec4 simTex = texture(uTexture, worldUv);
+    col = vec4(simTex.rgb, 1.0);
+  } else if (uMode == 21) {
+    // Perspective-correct projective-UV module texture (skews with quad homography & Bezier grid)
+    vec2 pUv = uv - 0.5;
+    if (uUvXform.z > 0.5) pUv.x = -pUv.x;
+    if (uUvXform.w > 0.5) pUv.y = -pUv.y;
+    float ang = uUvXform.y;
+    float cs = cos(ang);
+    float sn = sin(ang);
+    pUv = vec2(pUv.x * cs - pUv.y * sn, pUv.x * sn + pUv.y * cs);
+    pUv = clamp(uUvCrop.xy + (pUv + 0.5) * uUvCrop.zw, 0.0, 1.0);
+    vec4 simTex = texture(uTexture, pUv);
     col = vec4(simTex.rgb, 1.0);
   } else if (uMode == 0) {
     if (uHasTexture == 1) {
@@ -464,6 +659,8 @@ void main() {
     col = evalStarfield(xUv);
   } else if (uMode == 15) {
     col = evalBrick(xUv);
+  } else if (uMode == 16) {
+    col = evalFairIsleSweater(xUv);
   }
 
   if (uTestPattern == 1) {

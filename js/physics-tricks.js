@@ -35,11 +35,13 @@ export class ArchitecturalPhysicsManager {
     }
 
     const canvas = document.createElement('canvas');
-    canvas.width = SIM_W;
-    canvas.height = SIM_H;
+    const cw = anim.canvasWidth || SIM_W;
+    const ch = anim.canvasHeight || SIM_H;
+    canvas.width = cw;
+    canvas.height = ch;
     const ctx = canvas.getContext('2d');
     ctx.fillStyle = '#000000';
-    ctx.fillRect(0, 0, SIM_W, SIM_H);
+    ctx.fillRect(0, 0, cw, ch);
 
     let hash = 1337;
     for (let i = 0; i < key.length; i++) {
@@ -67,7 +69,7 @@ export class ArchitecturalPhysicsManager {
     return sim;
   }
 
-  stepAndRender(state, surface, appearance, nowMs) {
+  stepAndRender(state, surface, appearance, nowMs, geom = null) {
     const mode = appearance.shaderId;
     const anim = PHYSICS_ANIMATION_MAP.get(mode);
     if (!anim) {
@@ -89,12 +91,16 @@ export class ArchitecturalPhysicsManager {
     const rawDt = Math.min(0.05, Math.max(0.001, (nowMs - sim.lastTimeMs) * 0.001));
     sim.lastTimeMs = nowMs;
 
-    const speedMult = Math.max(0.05, Math.abs(su.speed ?? 1.0));
+    const speedMult = anim.allowZeroSpeed
+      ? Math.max(0.0, Math.abs(su.speed ?? 1.0))
+      : Math.max(0.05, Math.abs(su.speed ?? 1.0));
     const dt = rawDt * speedMult;
     sim.elapsedSec += dt;
 
+    const uvZoom = Math.max(0.1, Math.min(5.0, appearance.uvTransform?.scale ?? 1.0));
     const opts = {
       nowMs,
+      rawDt,
       speed: speedMult,
       param1: su.param1 ?? 0.5,
       param2: su.param2 ?? 0.6,
@@ -103,17 +109,26 @@ export class ArchitecturalPhysicsManager {
       gravityMode,
       gravityScale: cv.gravityScale ?? 1.0,
       bounceScale: cv.bounceScale ?? 1.0,
-      sizeScale: cv.sizeScale ?? 1.0,
+      sizeScale: (cv.sizeScale ?? 1.0) * uvZoom,
       trailScale: cv.trailScale ?? 1.0,
       sparkScale: cv.sparkScale ?? 1.0,
       windScale: cv.windScale ?? 1.0,
+      state,
+      surface,
+      metrics: geom?.metrics || null,
+      uvScale: uvZoom,
+      christmas: su.christmas || null,
     };
 
     sim.activeOpts = opts;
     anim.step(sim, world, dt, opts);
-    stepSparks(sim, world, dt, opts);
+    if (!anim.handlesOwnSparks) {
+      stepSparks(sim, world, dt, opts);
+    }
     anim.render(sim, world, sim.ctx, opts);
-    drawSparks(sim.ctx, sim, opts.color1, opts.color2, opts);
+    if (!anim.handlesOwnSparks) {
+      drawSparks(sim.ctx, sim, opts.color1, opts.color2, opts);
+    }
 
     return sim.canvas;
   }

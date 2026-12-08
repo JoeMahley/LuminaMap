@@ -17,6 +17,7 @@ import holidayFireworks from './holiday-fireworks.js';
 import gingerbreadFrosting from './gingerbread-frosting.js';
 import gingerbreadGumdrops from './gingerbread-gumdrops.js';
 import gingerbreadCanes from './gingerbread-canes.js';
+import christmasWonderland from './christmas-wonderland.js';
 
 export const PHYSICS_ANIMATIONS = [
   windowBounce,
@@ -28,6 +29,7 @@ export const PHYSICS_ANIMATIONS = [
   gingerbreadFrosting,
   gingerbreadGumdrops,
   gingerbreadCanes,
+  christmasWonderland,
 ];
 
 export const PHYSICS_ANIMATION_MAP = new Map(

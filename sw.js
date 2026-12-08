@@ -5,7 +5,7 @@
  * - Offline (outdoors with no Wi-Fi): serves the complete app seamlessly from cache.
  */
 
-const CACHE_NAME = 'luminamap-app-v5';
+const CACHE_NAME = 'luminamap-app-v14';
 
 const APP_SHELL = [
   './',
@@ -38,6 +38,7 @@ const APP_SHELL = [
   './js/animations/gingerbread-frosting.js',
   './js/animations/gingerbread-gumdrops.js',
   './js/animations/gingerbread-canes.js',
+  './js/animations/christmas-wonderland.js',
 ];
 
 self.addEventListener('install', (event) => {

@@ -41,6 +41,7 @@ import {
   applyPresetToAppearance,
 } from './custom-animations.js';
 import { PHYSICS_ANIMATION_MAP } from './animations/index.js';
+import { createDefaultChristmasConfig, CHRISTMAS_PRESETS } from './animations/christmas-wonderland.js';
 import { buildCollisionWorld } from './animations/utils.js';
 import { attachProColorPicker } from './color-picker.js';
 
@@ -144,8 +145,23 @@ const els = {
   shaderColor1: $('shaderColor1'),
   shaderColor2: $('shaderColor2'),
   shaderDynamicSliders: $('shaderDynamicSliders'),
+  rngShaderZoom: $('rngShaderZoom'),
+  valShaderZoom: $('valShaderZoom'),
   gravityModeRow: $('gravityModeRow'),
   gravityModeBtns: $('gravityModeBtns'),
+
+  christmasControls: $('christmasControls'),
+  btnXmasPlayPause: $('btnXmasPlayPause'),
+  xmasPresetBtns: $('xmasPresetBtns'),
+  selectXmasRole: $('selectXmasRole'),
+  rngXmasIntensity: $('rngXmasIntensity'),
+  valXmasIntensity: $('valXmasIntensity'),
+  rngXmasSnowfall: $('rngXmasSnowfall'),
+  valXmasSnowfall: $('valXmasSnowfall'),
+  rngXmasTwinkle: $('rngXmasTwinkle'),
+  valXmasTwinkle: $('valXmasTwinkle'),
+  xmasLayersGrid: $('xmasLayersGrid'),
+  btnXmasApplyAll: $('btnXmasApplyAll'),
 
   mediaControls: $('mediaControls'),
   mediaDropzone: $('mediaDropzone'),
@@ -221,6 +237,7 @@ const els = {
 let state = loadFromLocalStorage() || createDefaultProject();
 let selectedSurfaceId = state.surfaces.length ? state.surfaces[state.surfaces.length - 1].id : null;
 let selectedVertexIdx = 0;
+let selectedEdgeIdx = -1;
 
 // Undo / Redo Stacks
 const undoStack = [];
@@ -679,6 +696,55 @@ function drawControlOverlay() {
       if (surface.isMask) ctx.setLineDash([7 * invZoom, 5 * invZoom]);
       ctx.stroke();
       ctx.setLineDash([]);
+
+      // Highlight hovered edge (when not Shift-inserting) or selected edge in Mapper view
+      if (
+        !modKeys.shift &&
+        hoveredEdge &&
+        hoveredEdge.surfaceId === surface.id &&
+        surface.type !== 'grid' &&
+        !(isSel && hoveredEdge.edgeIdx === selectedEdgeIdx)
+      ) {
+        const a = surface.points[hoveredEdge.edgeIdx];
+        const b = surface.points[(hoveredEdge.edgeIdx + 1) % surface.points.length];
+        if (a && b) {
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
+          ctx.strokeStyle = 'rgba(0, 229, 255, 0.85)';
+          ctx.lineWidth = 4.2 * invZoom;
+          ctx.stroke();
+        }
+      }
+
+      if (isSel && selectedEdgeIdx >= 0 && selectedEdgeIdx < surface.points.length && surface.type !== 'grid') {
+        const a = surface.points[selectedEdgeIdx];
+        const b = surface.points[(selectedEdgeIdx + 1) % surface.points.length];
+        if (a && b) {
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
+          ctx.strokeStyle = '#f59e0b';
+          ctx.lineWidth = 4.6 * invZoom;
+          ctx.stroke();
+
+          // Midpoint diamond grip on selected edge
+          const mx = (a.x + b.x) * 0.5;
+          const my = (a.y + b.y) * 0.5;
+          const r = 5.5 * invZoom;
+          ctx.beginPath();
+          ctx.moveTo(mx, my - r);
+          ctx.lineTo(mx + r, my);
+          ctx.lineTo(mx, my + r);
+          ctx.lineTo(mx - r, my);
+          ctx.closePath();
+          ctx.fillStyle = '#f59e0b';
+          ctx.fill();
+          ctx.lineWidth = 1.6 * invZoom;
+          ctx.strokeStyle = '#ffffff';
+          ctx.stroke();
+        }
+      }
     }
 
     // For selected Grid surface, draw smooth interior spline wire lines
@@ -1112,6 +1178,7 @@ els.viewportArea.addEventListener('pointerdown', (e) => {
   if (hitH) {
     selectedSurfaceId = hitH.surfaceId;
     selectedVertexIdx = hitH.vertexIdx;
+    selectedEdgeIdx = -1;
     const surf = getSelectedSurface();
     if (!surf.locked) {
       pushUndoSnapshot();
@@ -1132,10 +1199,41 @@ els.viewportArea.addEventListener('pointerdown', (e) => {
     return;
   }
 
-  // 2. Check surface body hit
+  // 2. Check edge hit (selects edge and allows dragging both endpoints together)
+  const hitEdge = findHitEdge(pt.x, pt.y, 12 / Math.max(0.25, cam.zoom));
+  if (hitEdge) {
+    selectedSurfaceId = hitEdge.surfaceId;
+    selectedEdgeIdx = hitEdge.edgeIdx;
+    selectedVertexIdx = hitEdge.edgeIdx;
+    const surf = getSelectedSurface();
+    if (surf && !surf.locked) {
+      pushUndoSnapshot();
+      const idxA = hitEdge.edgeIdx;
+      const idxB = (hitEdge.edgeIdx + 1) % surf.points.length;
+      drag.mode = 'edge';
+      drag.surfaceId = surf.id;
+      drag.edgeIdx = hitEdge.edgeIdx;
+      drag.startCanvasX = pt.x;
+      drag.startCanvasY = pt.y;
+      drag.startClientX = e.clientX;
+      drag.startClientY = e.clientY;
+      drag.origPoints = [
+        { x: surf.points[idxA].x, y: surf.points[idxA].y },
+        { x: surf.points[idxB].x, y: surf.points[idxB].y },
+      ];
+      drag.moved = false;
+      els.viewportArea.setPointerCapture(e.pointerId);
+    }
+    renderLayerList();
+    renderInspector();
+    return;
+  }
+
+  // 3. Check surface body hit
   const hitSurf = findHitSurface(pt.x, pt.y);
   if (hitSurf) {
     selectedSurfaceId = hitSurf.id;
+    selectedEdgeIdx = -1;
     selectedVertexIdx = Math.min(selectedVertexIdx, hitSurf.points.length - 1);
     if (!hitSurf.locked) {
       pushUndoSnapshot();
@@ -1262,6 +1360,28 @@ els.viewportArea.addEventListener('pointermove', (e) => {
     return;
   }
 
+  if (drag.mode === 'edge') {
+    if (!drag.moved) {
+      if (Math.hypot(e.clientX - drag.startClientX, e.clientY - drag.startClientY) < 4) {
+        return;
+      }
+      drag.moved = true;
+    }
+    const surf = state.surfaces.find((s) => s.id === drag.surfaceId);
+    if (!surf || !drag.origPoints || drag.origPoints.length < 2) return;
+    const dx = pt.x - drag.startCanvasX;
+    const dy = pt.y - drag.startCanvasY;
+    const idxA = drag.edgeIdx;
+    const idxB = (drag.edgeIdx + 1) % surf.points.length;
+    surf.points[idxA].x = Math.round((drag.origPoints[0].x + dx) * 100) / 100;
+    surf.points[idxA].y = Math.round((drag.origPoints[0].y + dy) * 100) / 100;
+    surf.points[idxB].x = Math.round((drag.origPoints[1].x + dx) * 100) / 100;
+    surf.points[idxB].y = Math.round((drag.origPoints[1].y + dy) * 100) / 100;
+    updateVertexCoordInputs();
+    broadcastState('STATE_SYNC');
+    return;
+  }
+
   if (drag.mode === 'surface') {
     if (!drag.moved) {
       if (Math.hypot(e.clientX - drag.startClientX, e.clientY - drag.startClientY) < 4) {
@@ -1283,7 +1403,9 @@ els.viewportArea.addEventListener('pointermove', (e) => {
   }
 
   hoveredHandle = findHitHandle(pt.x, pt.y);
-  hoveredEdge = modKeys.shift ? findHitEdge(pt.x, pt.y) : null;
+  hoveredEdge = !hoveredHandle
+    ? findHitEdge(pt.x, pt.y, (modKeys.shift ? 22 : 12) / Math.max(0.25, cam.zoom))
+    : null;
 
   if (cam.spaceDown) {
     els.viewportArea.style.cursor = 'grab';
@@ -1293,6 +1415,16 @@ els.viewportArea.addEventListener('pointermove', (e) => {
     els.viewportArea.style.cursor = 'copy';
   } else if (hoveredHandle) {
     els.viewportArea.style.cursor = 'move';
+  } else if (hoveredEdge) {
+    const s = state.surfaces.find((surf) => surf.id === hoveredEdge.surfaceId);
+    const a = s?.points[hoveredEdge.edgeIdx];
+    const b = s?.points[(hoveredEdge.edgeIdx + 1) % (s?.points.length || 1)];
+    if (a && b) {
+      const horiz = Math.abs(b.x - a.x) >= Math.abs(b.y - a.y);
+      els.viewportArea.style.cursor = horiz ? 'ns-resize' : 'ew-resize';
+    } else {
+      els.viewportArea.style.cursor = 'move';
+    }
   } else if (findHitSurface(pt.x, pt.y)) {
     els.viewportArea.style.cursor = 'pointer';
   } else {
@@ -1444,7 +1576,26 @@ window.addEventListener('keydown', (e) => {
     }
 
     const surf = getSelectedSurface();
-    if (!surf || surf.locked || !surf.points[selectedVertexIdx]) return;
+    if (!surf || surf.locked) return;
+
+    if (selectedEdgeIdx >= 0 && selectedEdgeIdx < surf.points.length && surf.type !== 'grid') {
+      e.preventDefault();
+      pushUndoSnapshot();
+      const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0;
+      const dy = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0;
+      const idxA = selectedEdgeIdx;
+      const idxB = (selectedEdgeIdx + 1) % surf.points.length;
+      surf.points[idxA].x = Math.round((surf.points[idxA].x + dx) * 100) / 100;
+      surf.points[idxA].y = Math.round((surf.points[idxA].y + dy) * 100) / 100;
+      surf.points[idxB].x = Math.round((surf.points[idxB].x + dx) * 100) / 100;
+      surf.points[idxB].y = Math.round((surf.points[idxB].y + dy) * 100) / 100;
+      updateVertexCoordInputs();
+      broadcastState();
+      scheduleAutoSave();
+      return;
+    }
+
+    if (!surf.points[selectedVertexIdx]) return;
     e.preventDefault();
 
     pushUndoSnapshot();
@@ -1771,6 +1922,21 @@ function updateVertexCoordInputs() {
   if (document.activeElement !== els.inputVertexY) els.inputVertexY.value = pt.y.toFixed(2);
 }
 
+function ensureChristmasConfig(surf) {
+  if (!surf.appearance.shaderUniforms.christmas) {
+    surf.appearance.shaderUniforms.christmas = createDefaultChristmasConfig();
+  } else {
+    const def = createDefaultChristmasConfig();
+    const cur = surf.appearance.shaderUniforms.christmas;
+    surf.appearance.shaderUniforms.christmas = {
+      ...def,
+      ...cur,
+      layers: { ...def.layers, ...(cur.layers || {}) },
+    };
+  }
+  return surf.appearance.shaderUniforms.christmas;
+}
+
 function renderInspector() {
   const surf = getSelectedSurface();
   if (!surf) {
@@ -1816,14 +1982,41 @@ function renderInspector() {
     els.shaderColor1.value = app.shaderUniforms.color1 || '#00f0ff';
     els.shaderColor2.value = app.shaderUniforms.color2 || '#ff2a85';
     renderShaderDynamicSliders(surf);
+    if (els.rngShaderZoom) {
+      const z = app.uvTransform?.scale ?? 1.0;
+      els.rngShaderZoom.value = z;
+      els.valShaderZoom.textContent = `${Number(z).toFixed(2)}x`;
+    }
 
+    const isXmas = app.shaderId === 'christmas_wonderland';
     const isPhys = PHYSICS_ANIMATION_MAP.has(app.shaderId);
     if (els.gravityModeRow) {
-      els.gravityModeRow.hidden = !isPhys;
-      if (isPhys) {
+      els.gravityModeRow.hidden = !isPhys || isXmas;
+      if (isPhys && !isXmas) {
         const gMode = app.shaderUniforms.customVars?.gravityMode || 'screen';
         for (const btn of els.gravityModeBtns.querySelectorAll('button[data-grav]')) {
           btn.classList.toggle('active', btn.dataset.grav === gMode);
+        }
+      }
+    }
+    if (els.christmasControls) {
+      els.christmasControls.hidden = !isXmas;
+      if (isXmas) {
+        const xcfg = ensureChristmasConfig(surf);
+        els.btnXmasPlayPause.textContent = xcfg.paused ? 'Play' : 'Pause';
+        els.btnXmasPlayPause.classList.toggle('active', Boolean(xcfg.paused));
+        for (const btn of els.xmasPresetBtns.querySelectorAll('button[data-preset]')) {
+          btn.classList.toggle('active', btn.dataset.preset === xcfg.preset);
+        }
+        els.selectXmasRole.value = xcfg.regionRole || 'auto';
+        els.rngXmasIntensity.value = xcfg.intensity;
+        els.valXmasIntensity.textContent = `${Math.round(xcfg.intensity * 100)}%`;
+        els.rngXmasSnowfall.value = xcfg.snowfall;
+        els.valXmasSnowfall.textContent = `${Math.round(xcfg.snowfall * 100)}%`;
+        els.rngXmasTwinkle.value = xcfg.twinkle;
+        els.valXmasTwinkle.textContent = `${Math.round(xcfg.twinkle * 100)}%`;
+        for (const chk of els.xmasLayersGrid.querySelectorAll('input[data-layer]')) {
+          chk.checked = xcfg.layers[chk.dataset.layer] !== false;
         }
       }
     }
@@ -2789,6 +2982,13 @@ function wireEvents() {
       const ov = getBuiltinOverride(val);
       if (ov) {
         applyPresetToAppearance(surf.appearance, ov);
+      } else if (val === 'christmas_wonderland') {
+        surf.appearance.shaderUniforms.speed = 1.0;
+        surf.appearance.shaderUniforms.param1 = 0.68;
+        surf.appearance.shaderUniforms.param2 = 1.0;
+        surf.appearance.shaderUniforms.color1 = '#058c32';
+        surf.appearance.shaderUniforms.color2 = '#ff3048';
+        ensureChristmasConfig(surf);
       }
     }
     renderInspector();
@@ -2808,6 +3008,20 @@ function wireEvents() {
     const surf = getSelectedSurface();
     if (!surf) return;
     surf.appearance.shaderUniforms.color2 = els.shaderColor2.value;
+    broadcastState();
+    scheduleAutoSave();
+  });
+
+  els.rngShaderZoom?.addEventListener('input', () => {
+    const surf = getSelectedSurface();
+    if (!surf) return;
+    const z = parseFloat(els.rngShaderZoom.value);
+    surf.appearance.uvTransform.scale = z;
+    els.valShaderZoom.textContent = `${z.toFixed(2)}x`;
+    if (els.rngUvScale) {
+      els.rngUvScale.value = z;
+      els.valUvScale.textContent = `${z.toFixed(2)}x`;
+    }
     broadcastState();
     scheduleAutoSave();
   });
@@ -2833,6 +3047,99 @@ function wireEvents() {
       surf.appearance.shaderUniforms.customVars = createDefaultCustomVars();
     }
     surf.appearance.shaderUniforms.customVars.gravityMode = btn.dataset.grav;
+    renderInspector();
+    broadcastState();
+    scheduleAutoSave();
+  });
+
+  // Christmas Wonderland Controls
+  els.btnXmasPlayPause?.addEventListener('click', () => {
+    const surf = getSelectedSurface();
+    if (!surf) return;
+    const xcfg = ensureChristmasConfig(surf);
+    xcfg.paused = !xcfg.paused;
+    renderInspector();
+    broadcastState();
+    scheduleAutoSave();
+  });
+
+  els.xmasPresetBtns?.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-preset]');
+    const surf = getSelectedSurface();
+    if (!btn || !surf) return;
+    const presetId = btn.dataset.preset;
+    const xcfg = ensureChristmasConfig(surf);
+    xcfg.preset = presetId;
+    const pal = CHRISTMAS_PRESETS[presetId];
+    if (pal) {
+      surf.appearance.shaderUniforms.color1 = pal.greenMid;
+      surf.appearance.shaderUniforms.color2 = pal.redBright;
+    }
+    renderInspector();
+    broadcastState();
+    scheduleAutoSave();
+  });
+
+  els.selectXmasRole?.addEventListener('change', () => {
+    const surf = getSelectedSurface();
+    if (!surf) return;
+    const xcfg = ensureChristmasConfig(surf);
+    xcfg.regionRole = els.selectXmasRole.value;
+    broadcastState();
+    scheduleAutoSave();
+  });
+
+  const bindXmasSlider = (rng, valEl, key) => {
+    rng?.addEventListener('input', () => {
+      const surf = getSelectedSurface();
+      if (!surf) return;
+      const xcfg = ensureChristmasConfig(surf);
+      const v = parseFloat(rng.value);
+      xcfg[key] = v;
+      valEl.textContent = `${Math.round(v * 100)}%`;
+      broadcastState();
+      scheduleAutoSave();
+    });
+  };
+  bindXmasSlider(els.rngXmasIntensity, els.valXmasIntensity, 'intensity');
+  bindXmasSlider(els.rngXmasSnowfall, els.valXmasSnowfall, 'snowfall');
+  bindXmasSlider(els.rngXmasTwinkle, els.valXmasTwinkle, 'twinkle');
+
+  els.xmasLayersGrid?.addEventListener('change', (e) => {
+    const chk = e.target.closest('input[data-layer]');
+    const surf = getSelectedSurface();
+    if (!chk || !surf) return;
+    const xcfg = ensureChristmasConfig(surf);
+    xcfg.layers[chk.dataset.layer] = chk.checked;
+    broadcastState();
+    scheduleAutoSave();
+  });
+
+  els.btnXmasApplyAll?.addEventListener('click', () => {
+    const src = getSelectedSurface();
+    if (!src) return;
+    const srcCfg = ensureChristmasConfig(src);
+    const srcSu = src.appearance.shaderUniforms;
+    pushHistory('Apply Christmas Wonderland to All Surfaces');
+    for (const s of state.surfaces) {
+      if (s.isMask || s.appearance.sourceType === 'mask') continue;
+      const prevRole = s.appearance.shaderUniforms?.christmas?.regionRole || 'auto';
+      s.appearance.sourceType = 'shader';
+      s.appearance.shaderId = 'christmas_wonderland';
+      s.appearance.customAnimId = null;
+      s.appearance.shaderUniforms = {
+        ...s.appearance.shaderUniforms,
+        speed: srcSu.speed ?? 1.0,
+        param1: srcSu.param1 ?? 0.65,
+        param2: srcSu.param2 ?? 1.0,
+        color1: srcSu.color1,
+        color2: srcSu.color2,
+        christmas: {
+          ...structuredClone(srcCfg),
+          regionRole: s.id === src.id ? srcCfg.regionRole : prevRole,
+        },
+      };
+    }
     renderInspector();
     broadcastState();
     scheduleAutoSave();
@@ -2944,6 +3251,13 @@ function wireEvents() {
     });
   };
   bindUvSlider(els.rngUvScale, els.valUvScale, 'scale', (v) => v.toFixed(2));
+  els.rngUvScale?.addEventListener('input', () => {
+    const v = parseFloat(els.rngUvScale.value);
+    if (els.rngShaderZoom) {
+      els.rngShaderZoom.value = v;
+      els.valShaderZoom.textContent = `${v.toFixed(2)}x`;
+    }
+  });
   bindUvSlider(els.rngUvRot, els.valUvRot, 'rotation', (v) => `${Math.round(v)}°`);
   bindUvSlider(els.rngCropX, els.valCropX, 'cropX', (v) => `${Math.round(v * 100)}%`);
   bindUvSlider(els.rngCropY, els.valCropY, 'cropY', (v) => `${Math.round(v * 100)}%`);
@@ -3013,6 +3327,63 @@ function wireEvents() {
   els.inputPlaylistSec.addEventListener('change', () => {
     state.playlistInterval = Math.max(3, Math.min(300, Number(els.inputPlaylistSec.value) || 12));
     scheduleAutoSave();
+  });
+
+  // Click-to-edit numeric value next to any slider
+  document.addEventListener('click', (e) => {
+    const valEl = e.target.closest('.slider-row .val');
+    if (!valEl) return;
+    const row = valEl.closest('.slider-row');
+    const rng = row?.querySelector('input[type="range"]');
+    if (!rng || row.querySelector('.val-edit-input')) return;
+
+    const rawText = valEl.textContent.trim();
+    const isPct = rawText.endsWith('%');
+    const min = rng.min !== '' ? parseFloat(rng.min) : -Infinity;
+    const max = rng.max !== '' ? parseFloat(rng.max) : Infinity;
+    const currentNum = parseFloat(rng.value);
+    const displayNum = isPct ? Math.round(currentNum * 100) : currentNum;
+
+    const input = document.createElement('input');
+    input.type = 'number';
+    input.className = 'val-edit-input';
+    input.step = 'any';
+    input.value = String(displayNum);
+
+    valEl.hidden = true;
+    row.appendChild(input);
+    input.focus();
+    input.select();
+
+    let finished = false;
+    const finish = (commit) => {
+      if (finished) return;
+      finished = true;
+      if (commit) {
+        const parsed = parseFloat(input.value);
+        if (Number.isFinite(parsed)) {
+          let next = isPct ? parsed / 100 : parsed;
+          if (Number.isFinite(min)) next = Math.max(min, next);
+          if (Number.isFinite(max)) next = Math.min(max, next);
+          rng.value = String(next);
+          rng.dispatchEvent(new Event('input', { bubbles: true }));
+          rng.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+      }
+      input.remove();
+      valEl.hidden = false;
+    };
+
+    input.addEventListener('keydown', (ke) => {
+      if (ke.key === 'Enter') {
+        ke.preventDefault();
+        finish(true);
+      } else if (ke.key === 'Escape') {
+        ke.preventDefault();
+        finish(false);
+      }
+    });
+    input.addEventListener('blur', () => finish(true));
   });
 
   window.addEventListener('resize', fitViewport);

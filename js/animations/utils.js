@@ -9,7 +9,12 @@
  */
 
 import { CANVAS_W, CANVAS_H } from '../state.js';
-import { getSurfaceOutlinePolygon, pointInPolygon } from '../warping.js';
+import {
+  getSurfaceOutlinePolygon,
+  pointInPolygon,
+  computeQuadInverseHomography,
+  applyMat3,
+} from '../warping.js';
 
 export const SIM_W = 960;
 export const SIM_H = 540;
@@ -120,12 +125,26 @@ function computeInwardNormal(a, b, poly) {
 }
 
 export function buildCollisionWorld(state, ownerSurface, gravityMode = 'screen') {
-  const ownerPoly = getSurfaceOutlinePolygon(ownerSurface);
+  const rawOwnerPoly = getSurfaceOutlinePolygon(ownerSurface);
+  const quadM =
+    ownerSurface?.type === 'quad' && ownerSurface.points?.length === 4
+      ? computeQuadInverseHomography(ownerSurface.points)
+      : null;
+  const isRectilinearQuad = Boolean(quadM);
+
+  const ownerPoly = isRectilinearQuad
+    ? [
+        { x: 0, y: 0 },
+        { x: CANVAS_W, y: 0 },
+        { x: CANVAS_W, y: CANVAS_H },
+        { x: 0, y: CANVAS_H },
+      ]
+    : rawOwnerPoly;
   const ownerBounds = getPolygonBounds(ownerPoly);
   const segments = [];
   const obstaclePolys = [];
   const ownerEdges = [];
-  let sig = `G:${gravityMode}|O:${ownerPoly.map((p) => `${Math.round(p.x)},${Math.round(p.y)}`).join(';')}`;
+  let sig = `G:${gravityMode}|Q:${isRectilinearQuad ? 1 : 0}|O:${rawOwnerPoly.map((p) => `${Math.round(p.x)},${Math.round(p.y)}`).join(';')}`;
 
   for (let i = 0; i < ownerPoly.length; i++) {
     const a = ownerPoly[i];
@@ -196,10 +215,25 @@ export function buildCollisionWorld(state, ownerSurface, gravityMode = 'screen')
       const s = surfaces[idx];
       if (!s.appearance?.visible) continue;
       if (s.isMask || s.appearance?.sourceType === 'mask') continue;
-      const poly = getSurfaceOutlinePolygon(s);
-      if (poly.length < 3) continue;
+      const rawPoly = getSurfaceOutlinePolygon(s);
+      if (rawPoly.length < 3) continue;
+      let poly = rawPoly;
+      if (isRectilinearQuad) {
+        const mapped = [];
+        let ok = true;
+        for (const p of rawPoly) {
+          const [sx, sy, sr] = applyMat3(quadM, p.x, p.y);
+          if (sr <= 1e-4) {
+            ok = false;
+            break;
+          }
+          mapped.push({ x: (sx / sr) * CANVAS_W, y: (sy / sr) * CANVAS_H });
+        }
+        if (!ok || mapped.length < 3) continue;
+        poly = mapped;
+      }
       obstaclePolys.push(poly);
-      sig += `|${s.id}:${poly.map((p) => `${Math.round(p.x)},${Math.round(p.y)}`).join(';')}`;
+      sig += `|${s.id}:${rawPoly.map((p) => `${Math.round(p.x)},${Math.round(p.y)}`).join(';')}`;
       for (let i = 0; i < poly.length; i++) {
         const a = poly[i];
         const b = poly[(i + 1) % poly.length];
@@ -222,6 +256,7 @@ export function buildCollisionWorld(state, ownerSurface, gravityMode = 'screen')
     segments,
     obstaclePolys,
     sig,
+    isRectilinearQuad,
   };
 }
 

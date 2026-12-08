@@ -274,12 +274,77 @@
                 </div>
               </div>
               <div id="shaderDynamicSliders"></div>
+              <div class="slider-row" id="shaderZoomRow">
+                <label title="Scale shader pattern smaller or larger within surface boundaries">Zoom</label>
+                <input type="range" id="rngShaderZoom" min="0.1" max="5.0" step="0.02" value="1.0" />
+                <span class="val" id="valShaderZoom">1.00x</span>
+              </div>
               <div class="field-row mt6" id="gravityModeRow" hidden>
                 <label class="field-lbl">Gravity Dir</label>
                 <div class="segmented" id="gravityModeBtns">
                   <button data-grav="screen" class="active" title="Particles fall straight down on screen">Screen</button>
                   <button data-grav="top_edge" title="Particles fall perpendicular to the shape's topmost border (for perspective walls/boxes)">Top Border ⊥</button>
                 </div>
+              </div>
+
+              <!-- CHRISTMAS WONDERLAND CONTROLS -->
+              <div id="christmasControls" class="sub-box mt6" hidden>
+                <div class="xmas-header">
+                  <span class="section-mini-title" style="margin:0">CHRISTMAS WONDERLAND</span>
+                  <button class="tb-btn sm" id="btnXmasPlayPause" title="Pause or resume animation">Pause</button>
+                </div>
+
+                <div class="field-row mt6">
+                  <label class="field-lbl">Palette</label>
+                  <div class="segmented" id="xmasPresetBtns">
+                    <button data-preset="classic" class="active" title="Traditional Red, Green &amp; White">Classic</button>
+                    <button data-preset="winter" title="Ice Blue, Silver &amp; Brilliant White">Winter</button>
+                    <button data-preset="golden" title="Warm Gold, Champagne, Red &amp; Evergreen">Golden</button>
+                  </div>
+                </div>
+
+                <div class="field-row mt6">
+                  <label class="field-lbl">Region</label>
+                  <select id="selectXmasRole" class="select-input">
+                    <option value="auto">Auto-Detect (Name &amp; Shape)</option>
+                    <option value="wall">Exterior Wall</option>
+                    <option value="roof">Main Roof</option>
+                    <option value="gable">Roof Gable / Peak</option>
+                    <option value="eave">Eave / Fascia / Trim</option>
+                    <option value="column">Porch Column</option>
+                    <option value="window">Window (Warm Glow)</option>
+                    <option value="door">Door / Entryway</option>
+                  </select>
+                </div>
+
+                <div class="slider-row mt6">
+                  <label>Intensity</label>
+                  <input type="range" id="rngXmasIntensity" min="0" max="1.5" step="0.02" value="1.0" />
+                  <span class="val" id="valXmasIntensity">100%</span>
+                </div>
+                <div class="slider-row">
+                  <label>Snowfall</label>
+                  <input type="range" id="rngXmasSnowfall" min="0" max="1.5" step="0.02" value="0.75" />
+                  <span class="val" id="valXmasSnowfall">75%</span>
+                </div>
+                <div class="slider-row">
+                  <label>Twinkle</label>
+                  <input type="range" id="rngXmasTwinkle" min="0" max="1.5" step="0.02" value="0.85" />
+                  <span class="val" id="valXmasTwinkle">85%</span>
+                </div>
+
+                <div class="section-mini-title mt6">VISIBLE LAYERS</div>
+                <div class="xmas-layers-grid" id="xmasLayersGrid">
+                  <label class="chk-label"><input type="checkbox" data-layer="tapestry" checked /> Tapestry</label>
+                  <label class="chk-label"><input type="checkbox" data-layer="garlands" checked /> Garlands</label>
+                  <label class="chk-label"><input type="checkbox" data-layer="snowflakes" checked /> Snowflakes</label>
+                  <label class="chk-label"><input type="checkbox" data-layer="reindeer" checked /> Reindeer</label>
+                  <label class="chk-label"><input type="checkbox" data-layer="snowfall" checked /> Snowfall</label>
+                  <label class="chk-label"><input type="checkbox" data-layer="sparkles" checked /> Sparkles</label>
+                  <label class="chk-label"><input type="checkbox" data-layer="windowGlow" checked /> Window Glow</label>
+                </div>
+
+                <button class="tb-btn sm full mt6" id="btnXmasApplyAll" title="Apply Christmas Wonderland palette &amp; settings to all non-mask surfaces">Apply Display to All Surfaces</button>
               </div>
             </div>
 
@@ -378,7 +443,7 @@
             </div>
             <div class="slider-row">
               <label>Scale</label>
-              <input type="range" id="rngUvScale" min="0.2" max="4.0" step="0.02" value="1" />
+              <input type="range" id="rngUvScale" min="0.1" max="5.0" step="0.02" value="1" />
               <span class="val" id="valUvScale">1.00</span>
             </div>
             <div class="slider-row">

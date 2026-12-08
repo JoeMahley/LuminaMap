@@ -6,7 +6,7 @@
  */
 
 import { CANVAS_W, CANVAS_H, HOUSE_PHOTO_MEDIA_ID, isCalibrationWarped, getMediaBlob } from './state.js';
-import { buildSurfaceGeometry } from './warping.js';
+import { buildSurfaceGeometry, computeQuadInverseHomography } from './warping.js';
 import {
   SURFACE_VERTEX_SHADER,
   SURFACE_FRAGMENT_SHADER,
@@ -25,6 +25,7 @@ const SHADER_MODE_MAP = {
   weather: 13,
   starfield: 14,
   brick: 15,
+  fair_isle_sweater: 16,
 };
 
 const BLEND_MODE_MAP = {
@@ -150,6 +151,9 @@ export class ProjectionRenderer {
       isOutput: gl.getUniformLocation(this.surfaceProg, 'uIsOutput'),
       canvasSize: gl.getUniformLocation(this.surfaceProg, 'uCanvasSize'),
       testColor: gl.getUniformLocation(this.surfaceProg, 'uTestColor'),
+      edgeLens: gl.getUniformLocation(this.surfaceProg, 'uEdgeLens'),
+      shortLongSpan: gl.getUniformLocation(this.surfaceProg, 'uShortLongSpan'),
+      surfCenter: gl.getUniformLocation(this.surfaceProg, 'uSurfCenter'),
     };
 
     this.uCross = {
@@ -511,9 +515,15 @@ export class ProjectionRenderer {
       } else if (app.sourceType === 'color') {
         mode = 1;
       } else {
-        mode = PHYSICS_ANIMATION_MAP.has(app.shaderId) ? 20 : SHADER_MODE_MAP[app.shaderId] ?? 10;
-        if (mode === 20) {
-          const simCanvas = this.physicsManager.stepAndRender(state, surface, app, nowMs);
+        const anim = PHYSICS_ANIMATION_MAP.get(app.shaderId);
+        const useProj = Boolean(
+          anim &&
+            (anim.useProjectiveUv ||
+              (surface.type === 'quad' && surface.points?.length === 4 && computeQuadInverseHomography(surface.points)))
+        );
+        mode = anim ? (useProj ? 21 : 20) : SHADER_MODE_MAP[app.shaderId] ?? 10;
+        if (mode === 20 || mode === 21) {
+          const simCanvas = this.physicsManager.stepAndRender(state, surface, app, nowMs, geom);
           bindTex = this._getPhysicsTexture(`${surface.id}_${app.shaderId}`, simCanvas);
           hasTex = 1;
         }
@@ -577,6 +587,16 @@ export class ProjectionRenderer {
       gl.uniform1i(u.isOutput, this.isOutput ? 1 : 0);
       gl.uniform2f(u.canvasSize, canvasW, canvasH);
       gl.uniform3f(u.testColor, tc[0], tc[1], tc[2]);
+
+      const m = geom.metrics || {
+        edgeLens: [100, 100, 100, 100],
+        shortSpan: [100, 100],
+        longSpan: [100, 100],
+      };
+      gl.uniform4f(u.edgeLens, m.edgeLens[0], m.edgeLens[1], m.edgeLens[2], m.edgeLens[3]);
+      gl.uniform4f(u.shortLongSpan, m.shortSpan[0], m.longSpan[0], m.shortSpan[1], m.longSpan[1]);
+      const cent = geom.centroid || { x: canvasW * 0.5, y: canvasH * 0.5 };
+      gl.uniform2f(u.surfCenter, cent.x / Math.max(1, canvasW), cent.y / Math.max(1, canvasH));
 
       gl.drawArrays(gl.TRIANGLES, 0, geom.vertexCount);
     }
